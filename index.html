@@ -3,436 +3,2235 @@
 
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#07061a">
   <title>20 · Iván</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='c' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%232b2f6b'/%3E%3Cstop offset='.6' stop-color='%23e0739a'/%3E%3Cstop offset='1' stop-color='%23ffc48a'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='14' fill='url(%23c)'/%3E%3Ccircle cx='32' cy='42' r='11' fill='%23fff2d6'/%3E%3Crect y='42' width='64' height='22' fill='%23241a4a'/%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link
-    href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700;900&family=Cormorant+Garamond:wght@300;400;500&display=swap"
+    href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,500;0,9..144,600;1,9..144,300;1,9..144,400&family=DM+Sans:opsz,wght@9..40,400;9..40,500&display=swap"
     rel="stylesheet">
   <style>
-    * { margin: 0; padding: 0; box-sizing: border-box; }
+    *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
 
     :root {
-      --oro: #d4af37;
-      --oro-claro: #f4d97a;
-      --oro-suave: rgba(212, 175, 55, 0.7);
-      --negro: #0a0a0a;
+      --crema: #fff4e8;
+      --crema-70: rgba(255, 244, 232, .72);
+      --crema-45: rgba(255, 244, 232, .45);
+      --oro: #ffc48a;
+      --rosa: #ff8fb4;
+      --magenta: #e0507e;
+      --turquesa: #7fe3d6;
+      --tinta: #07061a;
+      --serif: 'Fraunces', 'Iowan Old Style', Georgia, serif;
+      --sans: 'DM Sans', -apple-system, 'Helvetica Neue', sans-serif;
+      --suave: cubic-bezier(.22, .61, .36, 1);
+      --salida: cubic-bezier(.16, 1, .3, 1);
     }
+
+    html { background: var(--tinta); }
 
     body {
-      background:
-        radial-gradient(ellipse at center top, #1a1410 0%, #0a0a0a 60%, #000 100%);
-      color: white;
-      font-family: 'Cormorant Garamond', serif;
-      overflow: hidden;
-      height: 100vh;
+      color: var(--crema);
+      font-family: var(--sans);
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      text-rendering: optimizeLegibility;
     }
 
-    /* ====== PANTALLA INICIAL ====== */
+    body.bloqueado { overflow: hidden; height: 100vh; height: 100svh; }
+
+    ::selection { background: rgba(255, 143, 180, .4); color: #fff; }
+
+    /* ============ ESCENA ============ */
+    #escena {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 0;
+      display: block;
+    }
+
+    /* grano de película y viñeta: lo que hace que no parezca "digital" */
+    .grano, .vineta {
+      position: fixed;
+      inset: -10%;
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    .grano {
+      opacity: .055;
+      mix-blend-mode: overlay;
+      animation: grano .9s steps(6) infinite;
+    }
+
+    @keyframes grano {
+      0% { transform: translate(0, 0); }
+      20% { transform: translate(-3%, 2%); }
+      40% { transform: translate(2%, -3%); }
+      60% { transform: translate(-1%, 3%); }
+      80% { transform: translate(3%, 1%); }
+      100% { transform: translate(0, 0); }
+    }
+
+    .vineta {
+      inset: 0;
+      background: radial-gradient(120% 90% at 50% 42%, transparent 58%, rgba(4, 3, 14, .55) 100%);
+    }
+
+    /* ============ PORTADA ============ */
     #inicio {
       position: fixed;
       inset: 0;
-      background: var(--negro);
-      display: flex;
-      flex-direction: column;
-      justify-content: center;
-      align-items: center;
-      z-index: 1000;
+      z-index: 100;
+      display: grid;
+      place-items: center;
+      padding: 24px;
       text-align: center;
-      transition: opacity 1.5s ease;
+      background: #050411;
+      transition: opacity 3.2s var(--suave), visibility 3.2s;
     }
 
-    #inicio.fuera {
+    #inicio.fuera { opacity: 0; visibility: hidden; }
+
+    #inicio::after {
+      /* una línea de horizonte que apenas se intuye */
+      content: '';
+      position: absolute;
+      left: 50%;
+      top: 68%;
+      width: min(520px, 70vw);
+      height: 1px;
+      transform: translateX(-50%) scaleX(0);
+      background: linear-gradient(90deg, transparent, rgba(255, 196, 138, .55), transparent);
+      animation: horizonte 3.5s 1.2s var(--salida) forwards;
+    }
+
+    @keyframes horizonte { to { transform: translateX(-50%) scaleX(1); } }
+
+    .inicio-contenido > * {
       opacity: 0;
-      pointer-events: none;
+      transform: translateY(10px);
+      animation: aparecer 1.6s var(--salida) forwards;
     }
 
-    #inicio .saludo {
-      font-family: 'Cormorant Garamond', serif;
-      font-size: 24px;
-      color: var(--oro-suave);
-      margin-bottom: 8px;
-      letter-spacing: 6px;
+    .inicio-contenido > :nth-child(1) { animation-delay: .3s; }
+    .inicio-contenido > :nth-child(2) { animation-delay: .6s; }
+    .inicio-contenido > :nth-child(3) { animation-delay: 1s; }
+    .inicio-contenido > :nth-child(4) { animation-delay: 1.6s; }
+    .inicio-contenido > :nth-child(5) { animation-delay: 2.2s; }
+
+    @keyframes aparecer { to { opacity: 1; transform: none; } }
+
+    .etiqueta {
+      font-family: var(--sans);
+      font-size: 12px;
+      font-weight: 500;
+      letter-spacing: .42em;
       text-transform: uppercase;
+      color: var(--oro);
+      padding-left: .42em; /* compensa el tracking para centrar de verdad */
+    }
+
+    .inicio-nombre {
+      font-family: var(--serif);
       font-weight: 300;
-    }
-
-    #inicio h2 {
-      font-family: 'Playfair Display', serif;
-      font-size: 88px;
-      font-weight: 700;
-      color: var(--oro);
-      margin-bottom: 16px;
-      letter-spacing: 6px;
-      text-shadow: 0 0 30px rgba(212, 175, 55, 0.3);
-    }
-
-    #inicio p {
-      color: rgba(255, 255, 255, 0.65);
-      font-size: 22px;
       font-style: italic;
-      margin-bottom: 50px;
-      letter-spacing: 2px;
+      font-size: clamp(72px, 15vw, 150px);
+      line-height: 1;
+      margin: 10px 0 14px;
+      letter-spacing: -.02em;
+      background: linear-gradient(178deg, #fff4e8 20%, #ffc48a 55%, #ff8fb4 90%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      -webkit-text-fill-color: transparent;
+      padding: 0 .08em .06em; /* que la cursiva no se corte */
     }
 
-    .btn-abrir {
-      background: transparent;
-      color: var(--oro);
-      border: 1px solid var(--oro);
-      padding: 18px 60px;
-      font-family: 'Playfair Display', serif;
-      font-size: 14px;
-      letter-spacing: 6px;
+    .inicio-sub {
+      font-family: var(--serif);
+      font-style: italic;
+      font-weight: 300;
+      font-size: clamp(19px, 2.4vw, 23px);
+      color: var(--crema-70);
+      margin-bottom: 52px;
+    }
+
+    .btn {
+      position: relative;
+      font-family: var(--sans);
+      font-size: 12px;
+      font-weight: 500;
+      letter-spacing: .34em;
       text-transform: uppercase;
+      color: var(--crema);
+      background: transparent;
+      border: 1px solid rgba(255, 196, 138, .45);
+      border-radius: 999px;
+      padding: 17px 46px 17px calc(46px + .34em);
       cursor: pointer;
-      transition: all 0.4s ease;
+      overflow: hidden;
+      isolation: isolate;
+      transition: color .5s var(--suave), border-color .5s var(--suave), box-shadow .6s var(--suave), transform .2s;
     }
 
-    .btn-abrir:hover {
-      background: var(--oro);
-      color: var(--negro);
-      box-shadow: 0 0 40px rgba(212, 175, 55, 0.4);
-      letter-spacing: 8px;
+    .btn::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      background: linear-gradient(100deg, #ffb37a, #ff8fb4);
+      transform: translateY(101%);
+      transition: transform .6s var(--salida);
     }
 
-    /* ====== CANVAS FUEGOS ====== */
-    #fuegos {
+    .btn:hover, .btn:focus-visible {
+      color: #1a0d26;
+      border-color: transparent;
+      box-shadow: 0 10px 50px rgba(255, 143, 180, .35);
+      outline: none;
+    }
+
+    .btn:hover::before, .btn:focus-visible::before { transform: translateY(0); }
+    .btn:active { transform: scale(.98); }
+    .btn:focus-visible { box-shadow: 0 0 0 2px #050411, 0 0 0 4px var(--turquesa); }
+
+    .pista {
+      margin-top: 26px;
+      font-size: 12px;
+      letter-spacing: .14em;
+      color: rgba(255, 244, 232, .38);
+    }
+
+    /* ============ FRASES DE APERTURA ============ */
+    #historia {
       position: fixed;
       inset: 0;
-      z-index: 2;
+      z-index: 90;
+      display: grid;
+      place-items: center;
+      padding: 32px;
+      text-align: center;
       pointer-events: none;
+      opacity: 0;
+      transition: opacity 1.6s var(--suave);
     }
 
-    /* ====== CONTENIDO PRINCIPAL ====== */
-    #contenido {
+    #historia::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(70% 45% at 50% 40%, rgba(8, 6, 26, .5), transparent 75%);
+    }
+
+    #historia.activa { opacity: 1; pointer-events: auto; }
+
+    #frase {
+      position: relative;
+      font-family: var(--serif);
+      font-weight: 300;
+      font-style: italic;
+      font-size: clamp(27px, 4.6vw, 52px);
+      line-height: 1.28;
+      max-width: 15em;
+      text-wrap: balance;
+      text-shadow: 0 2px 40px rgba(8, 6, 26, .65);
+      margin-top: -14vh;
+    }
+
+    #frase .palabra {
+      display: inline-block;
+      opacity: 0;
+      filter: blur(8px);
+      transform: translateY(.25em);
+      transition: opacity 1.3s var(--suave), filter 1.3s var(--suave), transform 1.3s var(--salida);
+      transition-delay: calc(var(--i) * 90ms);
+    }
+
+    #frase.visible .palabra { opacity: 1; filter: blur(0); transform: none; }
+    #frase.saliendo .palabra { opacity: 0; filter: blur(6px); transform: translateY(-.2em); transition-duration: .9s; transition-delay: calc(var(--i) * 30ms); }
+    #frase em { font-style: normal; font-weight: 400; color: var(--oro); }
+
+    .saltar {
+      position: absolute;
+      bottom: max(28px, env(safe-area-inset-bottom));
+      left: 50%;
+      transform: translateX(-50%);
+      background: none;
+      border: none;
+      color: rgba(255, 244, 232, .45);
+      font-family: var(--sans);
+      font-size: 11px;
+      letter-spacing: .3em;
+      text-transform: uppercase;
+      cursor: pointer;
+      padding: 12px 18px 12px calc(18px + .3em);
+      transition: color .3s;
+    }
+
+    .saltar:hover, .saltar:focus-visible { color: var(--crema); outline: none; }
+
+    /* ============ CONTENIDO ============ */
+    main {
       position: relative;
       z-index: 3;
-      height: 100vh;
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity 2.2s var(--suave);
+    }
+
+    main.visible { opacity: 1; visibility: visible; }
+
+    section {
+      min-height: 100vh;
+      min-height: 100svh;
       display: flex;
       flex-direction: column;
       justify-content: center;
       align-items: center;
       text-align: center;
-      padding: 20px;
-      opacity: 0;
-      transition: opacity 2s ease 1.5s;
+      padding: 96px 22px;
     }
 
-    #contenido.visible {
-      opacity: 1;
-    }
+    .hero { justify-content: flex-start; padding-top: max(8vh, 56px); }
 
     .fecha {
-      font-family: 'Cormorant Garamond', serif;
-      font-size: 18px;
-      color: var(--oro-suave);
-      letter-spacing: 10px;
-      text-transform: uppercase;
-      margin-bottom: 30px;
-      font-weight: 300;
+      font-size: 12px;
+      font-weight: 500;
+      letter-spacing: .5em;
+      padding-left: .5em;
+      color: var(--oro);
+      text-shadow: 0 1px 12px rgba(8, 6, 26, .5);
     }
 
-    h1 {
-      font-family: 'Playfair Display', serif;
-      font-size: 160px;
-      font-weight: 700;
-      color: var(--oro);
-      text-shadow:
-        0 0 40px rgba(212, 175, 55, 0.5),
-        0 4px 12px rgba(0, 0, 0, 0.6);
+    .nombre {
+      font-family: var(--serif);
+      font-weight: 500;
+      font-size: clamp(80px, min(17vw, 20vh), 196px);
+      line-height: .92;
+      letter-spacing: -.025em;
+      margin: 14px 0 6px;
+      color: var(--crema);
+      text-shadow: 0 0 60px rgba(255, 170, 130, .35), 0 4px 30px rgba(20, 8, 40, .45);
+    }
+
+    .edad {
+      font-family: var(--serif);
+      font-style: italic;
+      font-weight: 300;
+      font-size: clamp(20px, 3vw, 30px);
+      color: var(--crema);
+      margin: 6px 0 30px;
+      text-wrap: balance;
+      text-shadow: 0 2px 24px rgba(8, 6, 26, .6);
+    }
+
+    .edad b { font-weight: 400; color: var(--oro); }
+
+    .cuenta {
+      display: flex;
+      align-items: flex-start;
+      gap: clamp(6px, 2.4vw, 26px);
+      padding: 22px clamp(18px, 4vw, 38px) 18px;
+      border-radius: 22px;
+      background: linear-gradient(180deg, rgba(14, 10, 40, .58), rgba(14, 10, 40, .44));
+      border: 1px solid rgba(255, 244, 232, .09);
+      box-shadow: 0 20px 60px rgba(8, 6, 26, .25), inset 0 1px 0 rgba(255, 244, 232, .06);
+    }
+
+    .cuenta-bloque { min-width: clamp(54px, 13vw, 92px); }
+
+    .cuenta-sep {
+      font-family: var(--serif);
+      font-weight: 300;
+      font-size: clamp(28px, 5vw, 50px);
       line-height: 1;
-      margin: 0;
-      letter-spacing: 12px;
-      background: linear-gradient(180deg, #f4d97a 0%, #d4af37 50%, #aa8c2c 100%);
+      color: var(--crema-45);
+      animation: latido 2s ease-in-out infinite;
+    }
+
+    @keyframes latido { 0%, 100% { opacity: .25; } 50% { opacity: .7; } }
+
+    .cuenta-valor {
+      display: flex;
+      justify-content: center;
+      font-family: var(--serif);
+      font-weight: 300;
+      font-size: clamp(34px, min(6.4vw, 7vh), 62px);
+      line-height: 1.05;
+      font-variant-numeric: tabular-nums lining-nums;
+      height: 1.05em;
+      overflow: hidden;
+    }
+
+    .digito { display: inline-block; width: .62em; }
+    .digito.cambia { animation: rodar .7s var(--salida); }
+
+    @keyframes rodar {
+      from { transform: translateY(65%); opacity: 0; filter: blur(3px); }
+      to { transform: none; opacity: 1; filter: blur(0); }
+    }
+
+    .cuenta-label {
+      margin-top: 10px;
+      font-size: 10px;
+      font-weight: 500;
+      letter-spacing: .3em;
+      padding-left: .3em;
+      text-transform: uppercase;
+      color: var(--crema-70);
+    }
+
+    .cuenta.fiesta .cuenta-valor { font-style: italic; height: auto; overflow: visible; }
+
+    .indicacion {
+      margin-top: auto;
+      padding-top: 40px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+      font-family: var(--serif);
+      font-style: italic;
+      font-weight: 300;
+      font-size: 16px;
+      color: var(--crema-70);
+      text-shadow: 0 1px 14px rgba(8, 6, 26, .7);
+    }
+
+    .indicacion i {
+      position: relative;
+      width: 1px;
+      height: 44px;
+      background: rgba(255, 244, 232, .18);
+      overflow: hidden;
+    }
+
+    .indicacion i::after {
+      content: '';
+      position: absolute;
+      left: 0;
+      top: -40%;
+      width: 1px;
+      height: 40%;
+      background: var(--crema);
+      animation: gota 2.4s var(--suave) infinite;
+    }
+
+    @keyframes gota { to { top: 100%; } }
+
+    /* tarjetas */
+    .tarjeta {
+      width: min(660px, 100%);
+      padding: clamp(34px, 6vw, 58px) clamp(24px, 6vw, 58px);
+      border-radius: 30px;
+      background: linear-gradient(180deg, rgba(12, 9, 34, .66), rgba(12, 9, 34, .52));
+      border: 1px solid rgba(255, 244, 232, .08);
+      box-shadow: 0 40px 100px rgba(6, 4, 20, .4), inset 0 1px 0 rgba(255, 244, 232, .06);
+    }
+
+    h3 {
+      font-family: var(--serif);
+      font-weight: 300;
+      font-style: italic;
+      font-size: clamp(30px, 4.6vw, 46px);
+      line-height: 1.15;
+      margin: 16px 0 10px;
+      text-wrap: balance;
+    }
+
+    .texto {
+      font-size: 17px;
+      line-height: 1.72;
+      color: var(--crema-70);
+      max-width: 33em;
+      margin: 0 auto;
+      text-wrap: pretty;
+    }
+
+    .porcentaje {
+      font-family: var(--serif);
+      font-weight: 300;
+      font-size: clamp(54px, 10vw, 92px);
+      line-height: 1;
+      margin: 22px 0 8px;
+      font-variant-numeric: tabular-nums lining-nums;
+      background: linear-gradient(95deg, var(--turquesa), var(--rosa) 55%, var(--oro));
       -webkit-background-clip: text;
       background-clip: text;
       -webkit-text-fill-color: transparent;
     }
 
-    .ornament {
+    .porcentaje small { font-size: .42em; }
+
+    .barra {
+      position: relative;
+      height: 4px;
+      margin: 34px 0 14px;
+      border-radius: 99px;
+      background: rgba(255, 244, 232, .1);
+    }
+
+    .barra-relleno {
+      position: absolute;
+      inset: 0 auto 0 0;
+      width: 0;
+      border-radius: inherit;
+      background: linear-gradient(90deg, rgba(127, 227, 214, .7), var(--rosa) 70%, var(--oro));
+      transition: width 3s var(--salida);
+    }
+
+    .barra-relleno::after {
+      /* un pequeño sol en el punto exacto en el que estás */
+      content: '';
+      position: absolute;
+      right: -7px;
+      top: 50%;
+      width: 14px;
+      height: 14px;
+      margin-top: -7px;
+      border-radius: 50%;
+      background: radial-gradient(circle, #fff8ea 30%, #ffc48a 70%);
+      box-shadow: 0 0 0 4px rgba(255, 196, 138, .15), 0 0 24px 6px rgba(255, 170, 120, .55);
+      animation: pulso 2.6s ease-in-out infinite;
+    }
+
+    @keyframes pulso {
+      0%, 100% { box-shadow: 0 0 0 4px rgba(255, 196, 138, .15), 0 0 20px 4px rgba(255, 170, 120, .45); }
+      50% { box-shadow: 0 0 0 7px rgba(255, 196, 138, .08), 0 0 34px 10px rgba(255, 170, 120, .6); }
+    }
+
+    .barra-extremos {
       display: flex;
-      align-items: center;
-      gap: 24px;
-      margin: 30px 0;
-      color: var(--oro);
-    }
-
-    .ornament-line {
-      width: 100px;
-      height: 1px;
-      background: linear-gradient(90deg, transparent, var(--oro), transparent);
-    }
-
-    .ornament-symbol { font-size: 18px; }
-
-    .edad {
-      font-family: 'Playfair Display', serif;
-      font-size: 32px;
-      color: white;
-      font-style: italic;
-      font-weight: 400;
-      letter-spacing: 14px;
-      text-transform: uppercase;
-      margin-bottom: 40px;
-      text-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
-    }
-
-    /* ====== CUENTA ATRÁS ====== */
-    .cuenta {
-      display: flex;
-      gap: 36px;
-      margin-top: 20px;
-    }
-
-    .cuenta-bloque {
-      text-align: center;
-      min-width: 80px;
-    }
-
-    .cuenta-valor {
-      font-family: 'Playfair Display', serif;
-      font-size: 56px;
-      color: var(--oro);
-      font-weight: 700;
-      line-height: 1;
-      text-shadow: 0 0 20px rgba(212, 175, 55, 0.4);
-    }
-
-    .cuenta-label {
+      justify-content: space-between;
       font-size: 11px;
-      letter-spacing: 5px;
-      text-transform: uppercase;
-      color: rgba(255, 255, 255, 0.5);
-      margin-top: 10px;
+      letter-spacing: .18em;
+      color: var(--crema-45);
+      margin-bottom: 30px;
+      font-variant-numeric: tabular-nums;
     }
 
-    /* ====== CONTROL DE MÚSICA ====== */
+    .cifras {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 14px;
+      margin: 30px 0;
+    }
+
+    .cifra {
+      padding: 24px 12px 20px;
+      border-radius: 18px;
+      background: rgba(255, 244, 232, .035);
+      border: 1px solid rgba(255, 244, 232, .07);
+    }
+
+    .cifra-valor {
+      font-family: var(--serif);
+      font-weight: 300;
+      font-size: clamp(22px, 3vw, 29px);
+      color: var(--oro);
+      font-variant-numeric: tabular-nums lining-nums;
+      white-space: nowrap;
+    }
+
+    .cifra-label {
+      margin-top: 8px;
+      font-size: 13px;
+      line-height: 1.45;
+      color: var(--crema-70);
+      text-wrap: balance;
+    }
+
+    .cifra-latido .cifra-valor { color: var(--rosa); }
+    .corazon { display: inline-block; margin-left: 4px; font-size: .7em; animation: corazon 0.75s ease-in-out infinite; }
+    @keyframes corazon { 0%, 60%, 100% { transform: scale(1); } 15% { transform: scale(1.25); } 30% { transform: scale(1.05); } 45% { transform: scale(1.18); } }
+
+    /* interludios: solo texto, como en una película */
+    .interludio p {
+      font-family: var(--serif);
+      font-weight: 300;
+      font-style: italic;
+      font-size: clamp(28px, 4.4vw, 50px);
+      line-height: 1.3;
+      max-width: 17em;
+      text-wrap: balance;
+      text-shadow: 0 2px 40px rgba(8, 6, 26, .75);
+    }
+
+    .interludio p em { font-style: normal; color: var(--oro); }
+
+    /* carta */
+    .campo { position: relative; margin-top: 28px; }
+
+    textarea {
+      display: block;
+      width: 100%;
+      min-height: 200px;
+      padding: 22px 22px 34px;
+      border-radius: 18px;
+      border: 1px solid rgba(255, 196, 138, .22);
+      background: rgba(255, 244, 232, .045);
+      color: var(--crema);
+      font-family: var(--serif);
+      font-style: italic;
+      font-weight: 300;
+      font-size: 19px;
+      line-height: 1.65;
+      resize: none;
+      overflow: hidden;
+      caret-color: var(--rosa);
+      transition: border-color .4s, background .4s, box-shadow .4s;
+    }
+
+    textarea:focus {
+      outline: none;
+      border-color: rgba(255, 143, 180, .7);
+      background: rgba(255, 244, 232, .07);
+      box-shadow: 0 0 0 4px rgba(255, 143, 180, .12);
+    }
+
+    textarea::placeholder { color: rgba(255, 244, 232, .3); }
+
+    .guardado {
+      position: absolute;
+      right: 16px;
+      bottom: 12px;
+      font-size: 11px;
+      letter-spacing: .08em;
+      color: var(--crema-45);
+      opacity: 0;
+      transition: opacity .6s;
+    }
+
+    .guardado.si { opacity: 1; }
+
+    .acciones { margin-top: 24px; display: flex; gap: 12px; justify-content: center; align-items: center; flex-wrap: wrap; }
+
+    .enlace {
+      background: none;
+      border: none;
+      color: var(--crema-45);
+      font: 14px var(--sans);
+      text-decoration: underline;
+      text-decoration-color: rgba(255, 244, 232, .25);
+      text-underline-offset: 5px;
+      cursor: pointer;
+      padding: 10px;
+      transition: color .3s;
+    }
+
+    .enlace:hover, .enlace:focus-visible { color: var(--crema); outline: none; }
+
+    .aviso { font-size: 14px; color: var(--crema-70); }
+
+    .sobre {
+      position: relative;
+      width: 150px;
+      height: 98px;
+      margin: 26px auto 8px;
+      border-radius: 6px;
+      background: linear-gradient(170deg, #f8e6d2, #e9cdb4);
+      box-shadow: 0 24px 50px rgba(6, 4, 20, .5), 0 2px 0 rgba(255, 255, 255, .3) inset;
+      animation: flotar 5s ease-in-out infinite;
+    }
+
+    .sobre::before {
+      /* solapa */
+      content: '';
+      position: absolute;
+      inset: 0 0 auto 0;
+      height: 62%;
+      background: linear-gradient(175deg, #f3dcc4, #dcbda2);
+      clip-path: polygon(0 0, 100% 0, 50% 100%);
+      filter: drop-shadow(0 1px 0 rgba(0, 0, 0, .08));
+    }
+
+    .sello {
+      position: absolute;
+      left: 50%;
+      top: 58%;
+      width: 38px;
+      height: 38px;
+      transform: translate(-50%, -50%) rotate(-8deg);
+      border-radius: 47% 53% 50% 50% / 52% 48% 52% 48%;
+      background: radial-gradient(circle at 38% 34%, #f06a8f, #b02a55 60%, #7d1a3c);
+      box-shadow: 0 2px 6px rgba(80, 10, 30, .5), inset 0 -2px 4px rgba(0, 0, 0, .25);
+      display: grid;
+      place-items: center;
+      font-family: var(--serif);
+      font-style: italic;
+      font-size: 14px;
+      color: rgba(255, 220, 230, .85);
+      text-shadow: 0 -1px 0 rgba(0, 0, 0, .35);
+    }
+
+    .sobre.sellando .sello { animation: estampar .7s var(--salida); }
+
+    @keyframes estampar {
+      0% { transform: translate(-50%, -50%) rotate(-8deg) scale(2.2); opacity: 0; }
+      60% { transform: translate(-50%, -50%) rotate(-8deg) scale(.92); opacity: 1; }
+      100% { transform: translate(-50%, -50%) rotate(-8deg) scale(1); }
+    }
+
+    @keyframes flotar { 0%, 100% { transform: translateY(0) rotate(-1deg); } 50% { transform: translateY(-6px) rotate(1deg); } }
+
+    .carta-abierta {
+      margin-top: 28px;
+      padding: 30px 28px;
+      text-align: left;
+      border-radius: 14px;
+      background: linear-gradient(175deg, #f8eadb, #efd9c4);
+      color: #3a2233;
+      font-family: var(--serif);
+      font-style: italic;
+      font-weight: 300;
+      font-size: 20px;
+      line-height: 1.7;
+      white-space: pre-wrap;
+      box-shadow: 0 30px 60px rgba(6, 4, 20, .45);
+      animation: desplegar 1.4s var(--salida);
+      transform-origin: top center;
+    }
+
+    @keyframes desplegar { from { opacity: 0; transform: perspective(800px) rotateX(-70deg); } }
+
+    .oculto { display: none !important; }
+    .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+    .cierre h3 { font-size: clamp(40px, 7vw, 76px); line-height: 1.08; margin-bottom: 22px; }
+    .firma { margin-top: 30px; font-size: 12px; letter-spacing: .45em; padding-left: .45em; color: var(--oro); }
+
+    /* aparición al hacer scroll, escalonada */
+    .revelar > * {
+      opacity: 0;
+      transform: translateY(26px);
+      filter: blur(4px);
+      transition: opacity 1.6s var(--suave), transform 1.6s var(--salida), filter 1.6s var(--suave);
+    }
+
+    .revelar.dentro > * { opacity: 1; transform: none; filter: blur(0); }
+    .revelar.dentro > :nth-child(2) { transition-delay: .12s; }
+    .revelar.dentro > :nth-child(3) { transition-delay: .24s; }
+    .revelar.dentro > :nth-child(4) { transition-delay: .36s; }
+    .revelar.dentro > :nth-child(5) { transition-delay: .48s; }
+    .revelar.dentro > :nth-child(n+6) { transition-delay: .6s; }
+
+    /* ============ SONIDO ============ */
     .control-musica {
       position: fixed;
-      bottom: 30px;
-      right: 30px;
-      background: rgba(0, 0, 0, 0.5);
-      border: 1px solid var(--oro);
-      color: var(--oro);
-      padding: 10px 20px;
-      cursor: pointer;
-      font-family: 'Playfair Display', serif;
-      letter-spacing: 3px;
-      font-size: 11px;
-      z-index: 10;
+      right: max(18px, env(safe-area-inset-right));
+      bottom: max(18px, env(safe-area-inset-bottom));
+      z-index: 50;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 18px 12px 16px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 244, 232, .14);
+      background: rgba(10, 8, 28, .55);
+      color: var(--crema-70);
+      font: 500 11px var(--sans);
+      letter-spacing: .16em;
       text-transform: uppercase;
-      transition: all 0.3s;
+      cursor: pointer;
       opacity: 0;
-      backdrop-filter: blur(8px);
+      pointer-events: none;
+      transition: opacity 1.2s var(--suave), color .3s, border-color .3s;
     }
 
-    .control-musica.visible { opacity: 0.85; }
+    .control-musica.visible { opacity: 1; pointer-events: auto; }
+    .control-musica:hover, .control-musica:focus-visible { color: var(--crema); border-color: rgba(255, 143, 180, .5); outline: none; }
 
-    .control-musica:hover {
-      background: var(--oro);
-      color: var(--negro);
-      opacity: 1;
+    .ondas { display: flex; gap: 2px; align-items: center; height: 14px; }
+    .ondas i { width: 2px; height: 14px; border-radius: 2px; background: var(--rosa); transform-origin: center; animation: onda 1.1s ease-in-out infinite; }
+    .ondas i:nth-child(2) { animation-delay: -.25s; }
+    .ondas i:nth-child(3) { animation-delay: -.55s; }
+    .ondas i:nth-child(4) { animation-delay: -.8s; }
+    @keyframes onda { 0%, 100% { transform: scaleY(.25); } 50% { transform: scaleY(1); } }
+    .control-musica.pausada .ondas i { animation: none; transform: scaleY(.2); background: var(--crema-45); }
+
+    /* ============ AJUSTES ============ */
+    @media (max-width: 700px) {
+      .cifras { grid-template-columns: 1fr; gap: 10px; }
+      .cifra { display: flex; flex-direction: column; align-items: center; padding: 18px 14px; }
+      .cuenta-sep { display: none; }
+      .cuenta-label { letter-spacing: .16em; padding-left: .16em; font-size: 9px; }
+      .control-musica .txt { display: none; }
+      .control-musica { padding: 13px; }
+      .texto { font-size: 16px; }
     }
 
-    /* ====== RESPONSIVE ====== */
-    @media (max-width: 800px) {
-      h1 { font-size: 80px; letter-spacing: 6px; }
-      .edad { font-size: 22px; letter-spacing: 8px; }
-      .cuenta { gap: 16px; }
-      .cuenta-valor { font-size: 36px; }
-      .ornament-line { width: 50px; }
-      #inicio h2 { font-size: 52px; }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; transition-delay: 0s !important; }
     }
   </style>
 </head>
 
-<body>
+<body class="bloqueado">
 
-  <!-- PANTALLA INICIAL -->
+  <canvas id="escena" aria-hidden="true"></canvas>
+  <div class="grano" id="grano" aria-hidden="true"></div>
+  <div class="vineta" aria-hidden="true"></div>
+
+  <!-- PORTADA -->
   <div id="inicio">
-    <div class="saludo">Para</div>
-    <h2>Iván</h2>
-    <p>El camino hacia los 20</p>
-    <button class="btn-abrir" onclick="empezar()">Abrir</button>
-  </div>
-
-  <canvas id="fuegos"></canvas>
-
-  <!-- CONTENIDO PRINCIPAL -->
-  <div id="contenido">
-    <p class="fecha">XXVII · V · MMXXVII</p>
-
-    <h1>IVÁN</h1>
-
-    <div class="ornament">
-      <div class="ornament-line"></div>
-      <div class="ornament-symbol">✦</div>
-      <div class="ornament-line"></div>
+    <div class="inicio-contenido">
+      <p class="etiqueta">Para</p>
+      <h2 class="inicio-nombre">Iván</h2>
+      <p class="inicio-sub">El camino hacia los veinte</p>
+      <button class="btn" id="btnAbrir">Abrir</button>
+      <p class="pista">Mejor con sonido, y sin prisa</p>
     </div>
-
-    <div class="edad">Veinte</div>
-
-    <div class="cuenta" id="cuentaAtras"></div>
   </div>
 
-  <!-- Música -->
-  <button class="control-musica" id="btnMusica" onclick="toggleMusica()">♪ Pausar música</button>
+  <!-- FRASES -->
+  <div id="historia" aria-live="polite">
+    <p id="frase"></p>
+    <button class="saltar" id="btnSaltar">Saltar</button>
+  </div>
 
-  <audio id="audio" loop>
+  <!-- CONTENIDO -->
+  <main id="contenido">
+
+    <section class="hero">
+      <p class="fecha">XXVII · V · MMXXVII</p>
+      <h1 class="nombre">Iván</h1>
+      <p class="edad" id="edadTexto">&nbsp;</p>
+      <div class="cuenta" id="cuenta" role="timer" aria-label="Cuenta atrás hasta el 27 de mayo de 2027"></div>
+      <div class="indicacion"><span>Baja despacio. El sol se irá poniendo contigo.</span><i></i></div>
+    </section>
+
+    <section>
+      <div class="tarjeta revelar">
+        <p class="etiqueta">Tu año diecinueve</p>
+        <h3>Ya has recorrido</h3>
+        <div class="porcentaje" id="porcentaje">0<small>%</small></div>
+        <div>
+          <div class="barra"><div class="barra-relleno" id="barra"></div></div>
+          <div class="barra-extremos"><span>27·V·2026 — 19</span><span>20 — 27·V·2027</span></div>
+        </div>
+        <p class="texto">Cada día de este año cuenta. Los buenos, los raros, los que pesan y los que se te olvidarán. Todos están construyendo al Iván que soplará veinte velas.</p>
+      </div>
+    </section>
+
+    <section class="interludio">
+      <div class="revelar">
+        <p>No son solo veinte años. Son veinte veranos, veinte inviernos, y <em>todas las versiones de ti</em> que han cabido en ellos.</p>
+      </div>
+    </section>
+
+    <section>
+      <div class="tarjeta revelar">
+        <p class="etiqueta">Desde el 27 de mayo de 2007</p>
+        <h3>Lo que llevas vivido</h3>
+        <div class="cifras">
+          <div class="cifra"><div class="cifra-valor" id="nDias">—</div><div class="cifra-label">mañanas despertándote en este mundo</div></div>
+          <div class="cifra"><div class="cifra-valor" id="nAtardeceres">—</div><div class="cifra-label">atardeceres, contando este</div></div>
+          <div class="cifra cifra-latido"><div class="cifra-valor"><span id="nLatidos">—</span><span class="corazon" aria-hidden="true">♥</span></div><div class="cifra-label">latidos de un corazón que no ha parado ni una vez</div></div>
+        </div>
+        <p class="texto">Mira los latidos un momento. Siguen subiendo mientras lees esto. Eso eres tú, ahora mismo, siguiendo adelante.</p>
+      </div>
+    </section>
+
+    <section>
+      <div class="tarjeta revelar" id="bloqueCarta">
+        <p class="etiqueta">Una carta al futuro</p>
+        <h3>Escríbele al Iván de veinte</h3>
+
+        <div id="cartaEscribir">
+          <p class="texto">Lo que sientes hoy, lo que te preocupa, lo que esperas, lo que no quieres olvidar. Se quedará sellada en este navegador y no podrás abrirla hasta el día de tu cumpleaños.</p>
+          <div class="campo">
+            <label for="cartaTexto" class="sr">Tu carta para el Iván de veinte</label>
+            <textarea id="cartaTexto" placeholder="Querido Iván de veinte…"></textarea>
+            <span class="guardado" id="guardado">Borrador guardado</span>
+          </div>
+          <div class="acciones"><button class="btn" id="btnSellar">Sellar la carta</button></div>
+        </div>
+
+        <div id="cartaSellada" class="oculto">
+          <div class="sobre" id="sobre" aria-hidden="true"><span class="sello">20</span></div>
+          <p class="texto" id="cartaEstado"></p>
+          <div class="acciones" id="accionesCarta">
+            <button class="btn oculto" id="btnLeer">Abrir la carta</button>
+            <button class="enlace" id="btnReescribir">Reescribirla</button>
+          </div>
+          <div class="acciones oculto" id="confirmar">
+            <span class="aviso">Se romperá el sello. ¿Seguro?</span>
+            <button class="enlace" id="btnSiRomper">Sí, reescribir</button>
+            <button class="enlace" id="btnNoRomper">Mejor no</button>
+          </div>
+          <div class="carta-abierta oculto" id="cartaLeida"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="cierre">
+      <div class="revelar">
+        <p class="etiqueta">Y recuerda</p>
+        <h3>Lo mejor<br>todavía está por llegar.</h3>
+        <p class="texto">Feliz camino hacia los veinte, Iván.</p>
+        <p class="firma">27 · V · 2027</p>
+      </div>
+    </section>
+  </main>
+
+  <button class="control-musica" id="btnMusica" aria-label="Silenciar sonido">
+    <span class="ondas" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+    <span class="txt" id="txtMusica">Sonido</span>
+  </button>
+
+  <audio id="audio" loop preload="auto">
     <source src="musica_cumple.mp3" type="audio/mpeg">
-    Tu navegador no soporta audio HTML5
   </audio>
 
+  <!-- 1 · Base: utilidades, ruido, paleta del cielo, nubes horneadas -->
   <script>
-    let musicaActiva = true;
+'use strict';
 
-    function empezar() {
-      document.getElementById('inicio').classList.add('fuera');
-      document.getElementById('contenido').classList.add('visible');
-      document.getElementById('btnMusica').classList.add('visible');
+/* Estado compartido de toda la escena */
+const E = window.Escena = {
+  W: 0, H: 0, dpr: 1,
+  horizonte: 0,          // y del horizonte en px
+  escala: 1,             // tamaño relativo de las cosas según la pantalla
+  t: 0,                  // segundos de animación
+  dia: 0,                // 0 = hora dorada · 1 = noche cerrada (lo mueve el scroll)
+  diaObjetivo: 0,
+  minimoNoche: 0,        // el día del cumple forzamos la noche
+  raton: { x: 0, y: 0, sx: 0, sy: 0 },
+  reducido: matchMedia('(prefers-reduced-motion: reduce)').matches
+};
 
-      // Reproducir música
-      const audio = document.getElementById('audio');
-      audio.play().catch(err => console.log('Error al reproducir:', err));
+const lienzo = document.getElementById('escena');
+const ctx = lienzo.getContext('2d', { alpha: false });
+E.ctx = ctx;
 
-      iniciarFuegos();
-      actualizarCuentaAtras();
-      setInterval(actualizarCuentaAtras, 1000);
+/* ---------- utilidades ---------- */
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const lerp = (a, b, k) => a + (b - a) * k;
+const suave = (a, b, x) => { const k = clamp((x - a) / (b - a)); return k * k * (3 - 2 * k); };
+const hex = h => { const n = parseInt(h.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; };
+const mezcla = (a, b, k) => [lerp(a[0], b[0], k), lerp(a[1], b[1], k), lerp(a[2], b[2], k)];
+const rgba = (c, a = 1) => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${a})`;
+function azar(semilla) { // mulberry32: mismo "azar" en cada visita
+  let s = semilla >>> 0;
+  return () => {
+    s = (s + 0x6D2B79F5) | 0;
+    let t = Math.imul(s ^ s >>> 15, 1 | s);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+Object.assign(E, { clamp, lerp, suave, hex, mezcla, rgba, azar });
+
+/* ---------- el cielo a lo largo de la tarde ----------
+   Cada paso: cenit, alto, medio, bajo y justo en el horizonte. */
+const CIELOS = [
+  { k: 0.00, c: ['#27306e', '#5b4f9e', '#c7709e', '#ff9e73', '#ffd59c'] }, // hora dorada
+  { k: 0.34, c: ['#1d2259', '#473a86', '#b5578c', '#ff7b5f', '#ffb170'] }, // el sol besa el mar
+  { k: 0.60, c: ['#121538', '#282458', '#5f3575', '#bb4b73', '#f08467'] }, // resplandor
+  { k: 0.80, c: ['#0a0d27', '#151a3f', '#2a2351', '#58315f', '#924b63'] }, // hora azul
+  { k: 1.00, c: ['#05071a', '#0b1030', '#161a3c', '#262046', '#422c50'] }  // noche
+].map(p => ({ k: p.k, c: p.c.map(hex) }));
+
+E.paleta = function (d) {
+  let i = 0;
+  while (i < CIELOS.length - 2 && d > CIELOS[i + 1].k) i++;
+  const a = CIELOS[i], b = CIELOS[i + 1];
+  const k = suave(0, 1, (d - a.k) / (b.k - a.k));
+  return a.c.map((c, j) => mezcla(c, b.c[j], k));
+};
+
+/* ---------- ruido fractal (para nubes de verdad, no de dibujo) ---------- */
+function crearRuido(semilla) {
+  const r = azar(semilla), p = new Uint8Array(512), v = new Float32Array(256);
+  for (let i = 0; i < 256; i++) { p[i] = i; v[i] = r(); }
+  for (let i = 255; i > 0; i--) { const j = (r() * (i + 1)) | 0; const tmp = p[i]; p[i] = p[j]; p[j] = tmp; }
+  for (let i = 0; i < 256; i++) p[i + 256] = p[i];
+  const val = (x, y) => v[p[(p[x & 255] + y) & 255]];
+  function ruido(x, y, per) { // periódico en x: las nubes dan la vuelta sin costura
+    const xi = Math.floor(x), yi = Math.floor(y), fx = x - xi, fy = y - yi;
+    const u = fx * fx * (3 - 2 * fx), w = fy * fy * (3 - 2 * fy);
+    const x0 = ((xi % per) + per) % per, x1 = (x0 + 1) % per;
+    const a = val(x0, yi), b = val(x1, yi), c = val(x0, yi + 1), d = val(x1, yi + 1);
+    return a + (b - a) * u + (c - a) * w + (a - b - c + d) * u * w;
+  }
+  return function fbm(x, y, per, oct) {
+    let s = 0, amp = .5, norma = 0;
+    for (let o = 0; o < oct; o++) {
+      s += amp * ruido(x, y, per); norma += amp;
+      x *= 2; y *= 2; per *= 2; amp *= .5;
     }
+    return s / norma;
+  };
+}
 
-    // ====== FUEGOS ARTIFICIALES (INFINITOS) ======
-    const canvas = document.getElementById('fuegos');
-    const ctx = canvas.getContext('2d');
-    let particulas = [];
-
-    function resize() {
-      canvas.width = window.innerWidth;
-      canvas.height = window.innerHeight;
+/* ---------- nubes horneadas una sola vez ----------
+   Para cada capa se guardan tres versiones: la forma (que se tiñe en cada fotograma
+   con el color del cielo), la luz dorada y la luz rosa del sol que ilumina por debajo. */
+function hornearCapa(o) {
+  const { w, h, per, semilla, estirar, umbral, blando, perfil, oct } = o;
+  const fbm = crearRuido(semilla);
+  const dens = new Float32Array(w * h);
+  for (let y = 0; y < h; y++) {
+    const py = perfil(y / (h - 1));
+    for (let x = 0; x < w; x++) {
+      const n = fbm(x / w * per, y / w * per * estirar + 17.3, per, oct);
+      dens[y * w + x] = suave(umbral, umbral + blando, n) * py;
     }
-    window.addEventListener('resize', resize);
-    resize();
+  }
+  const forma = new ImageData(w, h), oro = new ImageData(w, h), rosa = new ImageData(w, h);
+  const bajo = Math.max(2, Math.round(h * .045));
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const i = y * w + x, d = dens[i];
+      if (d <= 0.002) continue;
+      const debajo = y + bajo < h ? dens[i + bajo * w] : 0;
+      // el borde de abajo de la nube recibe la luz; las zonas finas dejan pasar más
+      const luz = clamp(.18 + (d - debajo) * 2.4 + (1 - d) * .42 + (y / h) * .25);
+      const j = i * 4;
+      forma.data[j] = forma.data[j + 1] = forma.data[j + 2] = 255;
+      forma.data[j + 3] = d * 240;
+      oro.data[j] = 255; oro.data[j + 1] = 200; oro.data[j + 2] = 140; oro.data[j + 3] = d * luz * 255;
+      rosa.data[j] = 255; rosa.data[j + 1] = 112; rosa.data[j + 2] = 140; rosa.data[j + 3] = d * luz * 255;
+    }
+  }
+  const aLienzo = img => { const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').putImageData(img, 0, 0); return c; };
+  const buffer = document.createElement('canvas'); buffer.width = w; buffer.height = h;
+  return { ...o, forma: aLienzo(forma), oro: aLienzo(oro), rosa: aLienzo(rosa), buffer, bctx: buffer.getContext('2d') };
+}
 
-    const colores = ['#d4af37', '#ffd700', '#f4d97a', '#fff8dc', '#ffffff', '#ffaa00', '#ffe4b5'];
+const campana = (p, pot = 1.4) => Math.pow(Math.sin(Math.PI * clamp(p)), pot);
+E.nubes = [
+  // altas y deshilachadas (cirros)
+  hornearCapa({ w: 640, h: 160, per: 6, semilla: 7, estirar: 3.4, umbral: .5, blando: .2, oct: 5, perfil: p => campana(p, 1.6), y0: .08, y1: .42, vel: 2.2, para: 3 }),
+  // medias, más cuerpo
+  hornearCapa({ w: 640, h: 160, per: 5, semilla: 21, estirar: 2.3, umbral: .54, blando: .14, oct: 5, perfil: p => campana(p, 1.2), y0: .3, y1: .64, vel: 4.5, para: 6 }),
+  // franjas bajas que cruzan por delante del sol
+  hornearCapa({ w: 640, h: 64, per: 7, semilla: 3, estirar: 7, umbral: .52, blando: .12, oct: 4, perfil: p => campana(p, 2), y0: .8, y1: .965, vel: 7, para: 9 })
+];
 
-    function crearExplosion(x, y) {
-      const color = colores[Math.floor(Math.random() * colores.length)];
-      const count = 70 + Math.floor(Math.random() * 50);
-      for (let i = 0; i < count; i++) {
-        const ang = (i / count) * Math.PI * 2;
-        const vel = 2 + Math.random() * 5;
-        particulas.push({
-          x, y,
-          vx: Math.cos(ang) * vel,
-          vy: Math.sin(ang) * vel,
-          vida: 1,
-          color: color,
-          tam: 1.5 + Math.random() * 2
-        });
+/* ---------- grano de película ---------- */
+(function grano() {
+  const c = document.createElement('canvas'); c.width = c.height = 180;
+  const g = c.getContext('2d'), img = g.createImageData(180, 180), r = azar(99);
+  for (let i = 0; i < img.data.length; i += 4) {
+    const v = 90 + r() * 165;
+    img.data[i] = img.data[i + 1] = img.data[i + 2] = v; img.data[i + 3] = 255;
+  }
+  g.putImageData(img, 0, 0);
+  const el = document.getElementById('grano');
+  el.style.backgroundImage = `url(${c.toDataURL()})`;
+  el.style.backgroundSize = '180px 180px';
+})();
+
+/* ---------- tamaño y ratón ---------- */
+function medir() {
+  E.dpr = Math.min(window.devicePixelRatio || 1, 1.75);
+  E.W = innerWidth; E.H = innerHeight;
+  lienzo.width = Math.round(E.W * E.dpr);
+  lienzo.height = Math.round(E.H * E.dpr);
+  E.horizonte = Math.round(E.H * .7);
+  E.escala = clamp(Math.min(E.W, E.H) / 900, .62, 1.6);
+  if (E.alMedir) E.alMedir();
+}
+addEventListener('resize', medir);
+medir();
+
+addEventListener('pointermove', e => {
+  E.raton.x = (e.clientX / E.W - .5) * 2;
+  E.raton.y = (e.clientY / E.H - .5) * 2;
+}, { passive: true });
+  </script>
+
+  <!-- 2 · Dibujo: cielo, sol, luna, ciudad, mar, barco, pájaros, palmeras -->
+  <script>
+'use strict';
+
+/* Interpola una lista [[momento, color]] según lo avanzada que esté la tarde */
+function enElTiempo(lista, d) {
+  let i = 0;
+  while (i < lista.length - 2 && d > lista[i + 1][0]) i++;
+  const a = lista[i], b = lista[i + 1];
+  return mezcla(a[1], b[1], suave(0, 1, (d - a[0]) / (b[0] - a[0])));
+}
+const T = l => l.map(([k, c]) => [k, hex(c)]);
+
+const CUERPO_NUBE = T([[0, '#86699f'], [.34, '#5c3f7d'], [.6, '#362755'], [.8, '#1d1b3b'], [1, '#0e1027']]);
+
+/* ---------- estrellas: las más brillantes aparecen primero ---------- */
+let estrellas = [], fugaz = null, proximaFugaz = 18;
+function crearEstrellas() {
+  const r = azar(2705);
+  const n = Math.round(E.W * E.horizonte / 4200);
+  estrellas = [];
+  for (let i = 0; i < n; i++) {
+    const b = Math.pow(r(), 2.6);
+    const tono = r();
+    estrellas.push({
+      x: r() * E.W,
+      y: Math.pow(r(), 1.35) * E.horizonte * .9,
+      b, f: r() * 6.283, v: .7 + r() * 2.6, v2: 3 + r() * 5,
+      tam: b > .7 ? 1.8 : b > .35 ? 1.3 : .9,
+      c: tono < .1 ? [255, 214, 186] : tono < .22 ? [196, 214, 255] : [255, 250, 244]
+    });
+  }
+}
+
+function dibujarEstrellas(d) {
+  const noche = suave(.42, 1, d);
+  if (noche <= .005) return;
+  for (const s of estrellas) {
+    const umbral = (1 - s.b) * .75;             // las brillantes primero
+    const aparicion = suave(umbral, umbral + .25, noche);
+    if (aparicion <= 0) continue;
+    const altura = 1 - s.y / E.horizonte;        // cerca del horizonte, la atmósfera las apaga
+    const titileo = .62 + .25 * Math.sin(E.t * s.v + s.f) + .13 * Math.sin(E.t * s.v2 + s.f * 2);
+    const a = aparicion * titileo * (.25 + .75 * s.b) * Math.pow(altura, .5);
+    const x = s.x + E.raton.sx * -1.5, y = s.y + E.raton.sy * -1;
+    ctx.fillStyle = rgba(s.c, a);
+    ctx.fillRect(x - s.tam / 2, y - s.tam / 2, s.tam, s.tam);
+    if (s.b > .8) { // un leve halo en las más brillantes
+      ctx.fillStyle = rgba(s.c, a * .18);
+      ctx.beginPath(); ctx.arc(x, y, s.tam * 2.2, 0, 6.283); ctx.fill();
+    }
+  }
+  // de vez en cuando, una estrella fugaz. Pide un deseo.
+  if (noche > .8 && !E.reducido) {
+    proximaFugaz -= 1 / 60;
+    if (!fugaz && proximaFugaz <= 0) {
+      const dir = Math.random() < .5 ? -1 : 1;
+      fugaz = { x: E.W * (.2 + Math.random() * .6), y: E.horizonte * (.05 + Math.random() * .25), vx: dir * (420 + Math.random() * 260) * E.escala, vy: (160 + Math.random() * 90) * E.escala, vida: 1 };
+      proximaFugaz = 25 + Math.random() * 30;
+    }
+  }
+  if (fugaz) {
+    const f = fugaz, dt = 1 / 60;
+    f.x += f.vx * dt; f.y += f.vy * dt; f.vida -= dt * 1.4;
+    if (f.vida <= 0) { fugaz = null; return; }
+    const a = Math.sin(Math.PI * f.vida) * noche;
+    const g = ctx.createLinearGradient(f.x, f.y, f.x - f.vx * .16, f.y - f.vy * .16);
+    g.addColorStop(0, `rgba(255,250,240,${a})`); g.addColorStop(1, 'rgba(255,250,240,0)');
+    ctx.strokeStyle = g; ctx.lineWidth = 1.3; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(f.x, f.y); ctx.lineTo(f.x - f.vx * .16, f.y - f.vy * .16); ctx.stroke();
+  }
+}
+
+/* ---------- el cielo ---------- */
+function dibujarCielo(c) {
+  const g = ctx.createLinearGradient(0, 0, 0, E.horizonte);
+  g.addColorStop(0, rgba(c[0])); g.addColorStop(.34, rgba(c[1]));
+  g.addColorStop(.62, rgba(c[2])); g.addColorStop(.86, rgba(c[3])); g.addColorStop(1, rgba(c[4]));
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, E.W, E.horizonte + 1);
+}
+
+/* ---------- el sol ---------- */
+function datosSol() {
+  const R = 32 * Math.max(E.escala, .78);
+  const altura = 2.2 - clamp(E.dia / .5) * 3.6;   // en radios sobre el horizonte
+  return {
+    R, altura,
+    x: E.W * .5 + E.raton.sx * 1.5,
+    y: E.horizonte - altura * R,
+    luz: suave(-1.15, 1.4, altura)
+  };
+}
+
+function dibujarResplandor(sol, fuerza) {
+  // la luz que se esparce por la atmósfera, por delante de las nubes
+  if (sol.luz <= 0.01) return;
+  const { x, R } = sol, y = Math.max(sol.y, E.horizonte - R * .4);
+  ctx.globalCompositeOperation = 'screen';
+  let g = ctx.createRadialGradient(x, y, 0, x, y, R * 15);
+  g.addColorStop(0, `rgba(255,190,130,${.42 * sol.luz * fuerza})`);
+  g.addColorStop(.25, `rgba(255,140,120,${.16 * sol.luz * fuerza})`);
+  g.addColorStop(1, 'rgba(255,120,120,0)');
+  ctx.fillStyle = g; ctx.fillRect(x - R * 15, y - R * 15, R * 30, R * 30);
+  // banda ancha pegada al horizonte
+  ctx.save();
+  ctx.translate(x, E.horizonte); ctx.scale(5, 1);
+  g = ctx.createRadialGradient(0, 0, 0, 0, 0, R * 7);
+  g.addColorStop(0, `rgba(255,205,150,${.38 * sol.luz * fuerza})`);
+  g.addColorStop(1, 'rgba(255,170,130,0)');
+  ctx.fillStyle = g; ctx.fillRect(-R * 7, -R * 7, R * 14, R * 7);
+  ctx.restore();
+  ctx.globalCompositeOperation = 'source-over';
+}
+
+function dibujarSol(sol) {
+  if (sol.altura < -1.05) return;
+  const { x, y, R, altura } = sol;
+  const bajo = suave(2.2, -.6, altura);            // 0 alto · 1 tocando el mar
+  const achatado = 1 - .17 * bajo;                 // la refracción lo aplasta al ponerse
+  // halo cercano
+  ctx.globalCompositeOperation = 'screen';
+  let g = ctx.createRadialGradient(x, y, R * .6, x, y, R * 3.2);
+  g.addColorStop(0, `rgba(255,232,190,${.55 - .2 * bajo})`);
+  g.addColorStop(1, 'rgba(255,190,140,0)');
+  ctx.fillStyle = g; ctx.fillRect(x - R * 3.2, y - R * 3.2, R * 6.4, R * 6.4);
+  ctx.globalCompositeOperation = 'source-over';
+  // disco, con oscurecimiento del borde y un temblor leve por el calor del aire
+  g = ctx.createRadialGradient(x, y - R * .15, 0, x, y, R);
+  g.addColorStop(0, rgba(mezcla([255, 251, 238], [255, 226, 170], bajo)));
+  g.addColorStop(.62, rgba(mezcla([255, 232, 178], [255, 176, 104], bajo)));
+  g.addColorStop(.9, rgba(mezcla([255, 186, 110], [255, 120, 78], bajo)));
+  g.addColorStop(1, rgba(mezcla([255, 160, 96], [246, 96, 70], bajo)));
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  for (let i = 0; i <= 64; i++) {
+    const a = i / 64 * 6.283;
+    const temblor = 1 + (.008 + .014 * bajo) * Math.sin(a * 9 + E.t * 2.7) + .006 * Math.sin(a * 17 - E.t * 4.1);
+    const px = x + Math.cos(a) * R * temblor, py = y + Math.sin(a) * R * achatado * temblor;
+    i ? ctx.lineTo(px, py) : ctx.moveTo(px, py);
+  }
+  ctx.fill();
+  // el rayo verde: un destello de un instante cuando desaparece el último borde
+  const verde = suave(-.78, -.9, altura) * suave(-1.05, -.92, altura);
+  if (verde > 0) {
+    ctx.globalCompositeOperation = 'screen';
+    ctx.fillStyle = `rgba(150,255,170,${verde * .75})`;
+    ctx.beginPath(); ctx.ellipse(x, E.horizonte - 1, R * .5, R * .07, 0, Math.PI, 0); ctx.fill();
+    ctx.globalCompositeOperation = 'source-over';
+  }
+}
+
+/* ---------- la luna: un creciente fino, con el lado iluminado mirando al sol ---------- */
+let lunaLienzo, lunaCtx;
+function dibujarLuna(sol) {
+  const a = suave(.48, .85, E.dia);
+  if (a <= 0) return;
+  const r = 8.5 * E.escala;
+  const mx = E.W * .68 + E.raton.sx * -2.5;
+  const my = E.horizonte - E.H * (.19 + .05 * (1 - E.dia));
+  const sx = sol.x - mx, sy = (E.horizonte + sol.R * 4) - my, n = Math.hypot(sx, sy);
+  const ux = sx / n, uy = sy / n;
+  // brillo alrededor
+  ctx.globalCompositeOperation = 'screen';
+  const g = ctx.createRadialGradient(mx, my, 0, mx, my, r * 7);
+  g.addColorStop(0, `rgba(255,236,210,${.12 * a})`); g.addColorStop(1, 'rgba(255,236,210,0)');
+  ctx.fillStyle = g; ctx.fillRect(mx - r * 7, my - r * 7, r * 14, r * 14);
+  ctx.globalCompositeOperation = 'source-over';
+  // luz cenicienta: la Tierra iluminando la parte oscura
+  ctx.fillStyle = `rgba(150,160,205,${.1 * a})`;
+  ctx.beginPath(); ctx.arc(mx, my, r, 0, 6.283); ctx.fill();
+  // creciente
+  const s = Math.ceil(r * 2 + 4);
+  if (!lunaLienzo || lunaLienzo.width !== s) {
+    lunaLienzo = document.createElement('canvas'); lunaLienzo.width = lunaLienzo.height = s;
+    lunaCtx = lunaLienzo.getContext('2d');
+  }
+  const c = lunaCtx, m = s / 2;
+  c.globalCompositeOperation = 'source-over';
+  c.clearRect(0, 0, s, s);
+  c.fillStyle = '#fff3df';
+  c.beginPath(); c.arc(m, m, r, 0, 6.283); c.fill();
+  c.globalCompositeOperation = 'destination-out';
+  c.beginPath(); c.arc(m - ux * r * .5, m - uy * r * .5, r * 1.02, 0, 6.283); c.fill();
+  ctx.globalAlpha = a;
+  ctx.drawImage(lunaLienzo, mx - m, my - m);
+  ctx.globalAlpha = 1;
+}
+
+/* ---------- nubes ---------- */
+E.nubes.forEach((n, i) => { n.fase = i * 377; n.persiste = [.14, .06, -.06][i]; });
+
+function dibujarNubes(capa) {
+  const d = E.dia;
+  const { bctx, buffer, w, h } = capa;
+  const cuerpo = enElTiempo(CUERPO_NUBE, d);
+  // las nubes altas conservan la luz más tiempo después de que el sol se haya ido
+  const dd = d - capa.persiste;
+  const oro = (1 - suave(.08, .4, dd)) * .95;
+  const rosa = suave(.08, .36, dd) * (1 - suave(.5, .8, dd)) + (capa === E.nubes[2] ? .06 : .03) * suave(.7, 1, d);
+  bctx.globalAlpha = 1;
+  bctx.globalCompositeOperation = 'copy';
+  bctx.drawImage(capa.forma, 0, 0);
+  bctx.globalCompositeOperation = 'source-in';
+  bctx.fillStyle = rgba(cuerpo);
+  bctx.fillRect(0, 0, w, h);
+  bctx.globalCompositeOperation = 'source-over';
+  if (oro > .01) { bctx.globalAlpha = oro; bctx.drawImage(capa.oro, 0, 0); }
+  if (rosa > .01) { bctx.globalAlpha = rosa; bctx.drawImage(capa.rosa, 0, 0); }
+  bctx.globalAlpha = 1;
+
+  const y0 = capa.y0 * E.horizonte, alto = (capa.y1 - capa.y0) * E.horizonte;
+  const ancho = Math.max(E.W * 1.5, E.H * 1.25);
+  const px = -(E.t * capa.vel * E.escala + capa.fase) + E.raton.sx * capa.para;
+  let x = ((px % ancho) + ancho) % ancho - ancho;
+  ctx.globalAlpha = lerp(.96, .8, d);
+  while (x < E.W) { ctx.drawImage(buffer, x, y0 + E.raton.sy * capa.para * .3, ancho, alto); x += ancho; }
+  ctx.globalAlpha = 1;
+}
+
+/* ---------- el mar ---------- */
+const AGUA = T([[0, '#1f1b46'], [.34, '#1a1640'], [.6, '#121230'], [.8, '#0a0c22'], [1, '#040616']]);
+const oscuro = (c, k) => [c[0] * k, c[1] * k, c[2] * k];
+
+// trazos suaves para las ondulaciones (un rectángulo duro delataría el truco)
+function crearRaya(color) {
+  const c = document.createElement('canvas'); c.width = 96; c.height = 8;
+  const g = c.getContext('2d');
+  const h = g.createLinearGradient(0, 0, 96, 0);
+  h.addColorStop(0, `rgba(${color},0)`); h.addColorStop(.5, `rgba(${color},1)`); h.addColorStop(1, `rgba(${color},0)`);
+  g.fillStyle = h; g.fillRect(0, 2, 96, 4);
+  return c;
+}
+const rayaClara = crearRaya('255,236,226'), rayaOscura = crearRaya('6,4,20');
+
+// destellos del agua: se precalculan una vez y se reutilizan para el sol, la luna y los fuegos
+let brillos = [];
+function crearBrillos() {
+  const r = azar(77); brillos = [];
+  const filas = 64;
+  for (let j = 0; j < filas; j++) {
+    const p = (j + .5) / filas, k = 2 + Math.round(p * 4);
+    for (let i = 0; i < k; i++) {
+      brillos.push({ p, ox: (r() * 2 - 1) * (.35 + .65 * r()), largo: 4 + r() * 20, fase: r() * 6.283, v: .4 + r() * 1.2, v2: 1.4 + r() * 4, filtro: r() });
+    }
+  }
+}
+
+function caminoDeLuz(x, a0, a1, intensidad, c0, c1, fraccion = 1, hasta = 1) {
+  const hz = E.horizonte, alto = E.H - hz, s = E.escala, t = E.t;
+  ctx.globalCompositeOperation = 'lighter';
+  for (const b of brillos) {
+    if (b.filtro > fraccion || b.p > hasta) continue;
+    const y = hz + alto * Math.pow(b.p, 1.9) + 1;
+    const ancho = lerp(a0, a1, b.p);
+    const gx = x + b.ox * ancho * (.78 + .22 * Math.sin(t * b.v + b.fase));
+    const parpadeo = Math.pow(.5 + .5 * Math.sin(t * b.v2 + b.fase * 3), 2.4);
+    const a = intensidad * parpadeo * (1 - Math.abs(b.ox) * .5) * (1 - b.p * .45) * (hasta < 1 ? 1 - b.p / hasta : 1);
+    if (a < .012) continue;
+    const largo = b.largo * (.35 + b.p * 1.9) * s;
+    ctx.fillStyle = rgba(mezcla(c0, c1, b.p), Math.min(1, a));
+    ctx.fillRect(gx - largo / 2, y, largo, Math.max(1, (.6 + b.p * 2.2) * s));
+  }
+  ctx.globalCompositeOperation = 'source-over';
+}
+E.caminoDeLuz = caminoDeLuz;
+
+function ondulaciones(luzCielo) {
+  const hz = E.horizonte, alto = E.H - hz, s = E.escala, N = 46;
+  const fase = E.t * .2, base = Math.floor(fase), frac = fase - base;
+  for (let j = 0; j < N; j++) {
+    const p = (j + frac) / N, y = hz + alto * Math.pow(p, 2.1);
+    const r = azar((j - base) * 9301 + 49297);   // cada ola conserva su forma mientras avanza
+    const aparece = suave(0, .07, p) * (1 - suave(.94, 1, p));
+    const n = 3 + Math.floor(r() * 3);
+    for (let k = 0; k < n; k++) {
+      const cx = r() * E.W * 1.2 - E.W * .1 + Math.sin(E.t * .25 + j + k) * 6 * s;
+      const largo = (70 + r() * 230) * s * (.22 + p * 1.7);
+      const grosor = Math.max(1, (1 + p * 5) * s * (.5 + r() * .5));
+      const clara = r() < .45;
+      ctx.globalAlpha = aparece * (clara ? .03 + .07 * luzCielo : .2) * (.5 + r() * .5);
+      ctx.drawImage(clara ? rayaClara : rayaOscura, cx - largo / 2, y - grosor / 2, largo, grosor);
+    }
+  }
+  ctx.globalAlpha = 1;
+}
+
+function dibujarMar(c, sol) {
+  const hz = E.horizonte, alto = E.H - hz, d = E.dia, s = E.escala;
+  // cerca del horizonte el agua refleja casi todo el cielo; a tus pies, mucho menos
+  const g = ctx.createLinearGradient(0, hz, 0, E.H);
+  g.addColorStop(0, rgba(oscuro(mezcla(c[4], c[3], .45), .74)));
+  g.addColorStop(.08, rgba(oscuro(mezcla(c[3], c[2], .5), .5)));
+  g.addColorStop(.4, rgba(mezcla(oscuro(c[2], .32), enElTiempo(AGUA, d), .5)));
+  g.addColorStop(1, rgba(enElTiempo(AGUA, d)));
+  ctx.fillStyle = g;
+  ctx.fillRect(0, hz, E.W, alto);
+
+  // mancha cálida y ancha bajo el sol
+  const resplandor = sol.luz * .9 + .2 * suave(.3, .55, d) * (1 - suave(.7, .95, d));
+  if (resplandor > .01) {
+    ctx.save();
+    ctx.globalCompositeOperation = 'screen';
+    ctx.translate(sol.x, hz); ctx.scale(2.6, 1);
+    const r = sol.R * 7;
+    const m = ctx.createRadialGradient(0, 0, 0, 0, 0, r);
+    m.addColorStop(0, `rgba(255,170,120,${.32 * resplandor})`); m.addColorStop(1, 'rgba(255,130,130,0)');
+    ctx.fillStyle = m; ctx.fillRect(-r, 0, r * 2, r);
+    ctx.restore();
+  }
+
+  ondulaciones(1 - d);
+
+  // el camino de luz del sol: miles de pequeños espejos
+  if (resplandor > .01) caminoDeLuz(sol.x, sol.R * .9, sol.R * 5 + E.W * .07, resplandor, [255, 218, 158], [255, 132, 140]);
+  // y el de la luna, mucho más tímido
+  const luna = suave(.62, .95, d);
+  if (luna > 0 && E.lunaX) caminoDeLuz(E.lunaX, 2 * s, 34 * s, .32 * luna, [225, 228, 255], [170, 180, 235], .55, .8);
+
+  // horizonte nítido con un hilo de luz
+  ctx.fillStyle = rgba(mezcla(c[4], [255, 232, 205], .35), .3 + .35 * sol.luz);
+  ctx.fillRect(0, hz - .5, E.W, 1);
+}
+
+/* ---------- la ciudad a lo lejos: se enciende ventana a ventana ---------- */
+let ciudad = [], torre = null;
+function crearCiudad() {
+  const r = azar(305), s = E.escala;
+  const movil = E.W / E.H < .8;
+  const ini = E.W * (movil ? .02 : .04), fin = E.W * (movil ? .44 : .36), centro = (ini + fin) / 2;
+  ciudad = []; torre = null;
+  let x = ini;
+  while (x < fin) {
+    const cerca = 1 - Math.abs(x - centro) / (fin - ini) * 2;
+    const w = (5 + r() * 13) * s;
+    let h = (5 + r() * 12 + Math.max(0, cerca) * r() * 34) * s;
+    if (r() < .07) h *= 1.55;
+    const b = { x, w, h, antena: r() < .22 ? (3 + r() * 9) * s : 0, ventanas: [] };
+    const cols = Math.max(1, Math.floor(w / (3.3 * s))), filas = Math.max(1, Math.floor(h / (3.6 * s)));
+    for (let fy = 0; fy < filas; fy++) for (let fx = 0; fx < cols; fx++) {
+      if (r() < .42) b.ventanas.push({ x: x + (fx + .5) * w / cols - .5 * s, y: (fy + .4) * h / filas, u: .1 + r() * .85, fria: r() < .2, f: r() * 500 });
+    }
+    if (!torre || h + b.antena > torre.h + torre.antena) torre = b;
+    ciudad.push(b);
+    x += w * (r() < .25 ? .75 : 1) + (r() < .3 ? r() * 5 * s : 0);
+  }
+  E.ciudadCentro = centro;
+}
+
+function dibujarCiudad(c) {
+  const hz = E.horizonte, s = E.escala, d = E.dia, px = E.raton.sx * 1.2;
+  // perspectiva aérea: lo lejano toma el color del aire
+  const color = mezcla(mezcla(c[4], c[3], .35), [28, 18, 50], lerp(.42, .8, d));
+  const luz = suave(.22, .92, d);
+  // contaminación lumínica: una cúpula cálida sobre la ciudad
+  if (luz > 0) {
+    ctx.globalCompositeOperation = 'screen';
+    const R = (E.W * .2);
+    ctx.save(); ctx.translate(E.ciudadCentro + px, hz); ctx.scale(1, .35);
+    const g = ctx.createRadialGradient(0, 0, 0, 0, 0, R);
+    g.addColorStop(0, `rgba(255,170,120,${.2 * luz})`); g.addColorStop(1, 'rgba(255,150,120,0)');
+    ctx.fillStyle = g; ctx.fillRect(-R, -R, R * 2, R);
+    ctx.restore();
+    ctx.globalCompositeOperation = 'source-over';
+  }
+  ctx.fillStyle = rgba(color);
+  for (const b of ciudad) {
+    ctx.fillRect(b.x + px, hz - b.h, b.w, b.h + 1);
+    if (b.antena) ctx.fillRect(b.x + px + b.w / 2 - .5, hz - b.h - b.antena, 1, b.antena);
+  }
+  if (luz <= 0) return;
+  for (const b of ciudad) {
+    let encendidas = 0;
+    for (const v of b.ventanas) {
+      const a = suave(v.u, v.u + .1, luz);
+      if (a <= 0) continue;
+      encendidas++;
+      const apagon = Math.sin(E.t * .045 + v.f) > .992 ? .15 : 1; // alguien apaga la luz un momento
+      ctx.fillStyle = v.fria ? `rgba(205,226,255,${a * .75 * apagon})` : `rgba(255,210,150,${a * .85 * apagon})`;
+      ctx.fillRect(v.x + px, hz - b.h + v.y, 1.1 * s, 1.1 * s);
+    }
+    // su reflejo tembloroso en el agua
+    if (encendidas > 2) {
+      ctx.globalCompositeOperation = 'lighter';
+      for (let k = 0; k < 4; k++) {
+        const temblor = Math.sin(E.t * (2 + k) + b.x) * 1.5 * s;
+        const a = luz * .1 * Math.min(1, encendidas / 12) * (.5 + .5 * Math.sin(E.t * 3.3 + k * 2 + b.x));
+        ctx.fillStyle = `rgba(255,200,150,${a})`;
+        ctx.fillRect(b.x + px + b.w * .2 + temblor, hz + 2 + k * k * 1.6 * s, b.w * .6, Math.max(1, s));
       }
+      ctx.globalCompositeOperation = 'source-over';
     }
+  }
+  // luz roja de aviso en la torre más alta
+  if (torre && d > .3) {
+    const on = (E.t % 1.8) < .16 ? 1 : .08;
+    const tx = torre.x + px + torre.w / 2, ty = hz - torre.h - torre.antena - 1;
+    ctx.fillStyle = `rgba(255,70,70,${on * suave(.3, .5, d)})`;
+    ctx.beginPath(); ctx.arc(tx, ty, 1.2 * s, 0, 6.283); ctx.fill();
+    if (on > .5) { ctx.fillStyle = 'rgba(255,70,70,.15)'; ctx.beginPath(); ctx.arc(tx, ty, 4 * s, 0, 6.283); ctx.fill(); }
+  }
+}
 
-    function animarFuegos() {
-      ctx.fillStyle = 'rgba(10,10,10,0.18)';
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
+/* ---------- un velero que cruza el horizonte muy despacio ---------- */
+function dibujarBarco(c) {
+  const s = E.escala, hz = E.horizonte, d = E.dia;
+  const recorrido = E.W * 1.4;
+  const x = E.W * 1.2 - ((E.t * 2.4 * s + E.W * .4) % recorrido) + E.raton.sx * 2;
+  const y = hz + 1.2 * s + Math.sin(E.t * 1.3) * .5 * s;
+  const casco = mezcla(mezcla(c[4], c[3], .3), [16, 10, 30], lerp(.6, .85, d));
+  const vela = mezcla(casco, [255, 180, 140], .16 * (1 - d)); // la vela deja pasar algo de luz
+  ctx.save();
+  ctx.translate(x, y); ctx.rotate(Math.sin(E.t * 1.1) * .035);
+  ctx.fillStyle = rgba(casco);
+  ctx.beginPath(); ctx.moveTo(-9 * s, -2.6 * s); ctx.lineTo(9.5 * s, -2.6 * s); ctx.lineTo(6.5 * s, 0); ctx.lineTo(-7 * s, 0); ctx.closePath(); ctx.fill();
+  ctx.fillRect(-.9 * s, -23 * s, .8 * s, 21 * s);
+  ctx.fillStyle = rgba(vela);
+  ctx.beginPath(); ctx.moveTo(-1.2 * s, -3.4 * s); ctx.lineTo(-1.2 * s, -22 * s); ctx.quadraticCurveTo(-5.5 * s, -12 * s, -8.5 * s, -3.4 * s); ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(.4 * s, -20.5 * s); ctx.quadraticCurveTo(4.8 * s, -10 * s, 8.6 * s, -3.4 * s); ctx.lineTo(.4 * s, -3.4 * s); ctx.closePath(); ctx.fill();
+  const n = suave(.55, .85, d);
+  if (n > 0) {
+    ctx.fillStyle = `rgba(255,238,205,${n})`;
+    ctx.beginPath(); ctx.arc(-.5 * s, -23.6 * s, .9 * s, 0, 6.283); ctx.fill();
+  }
+  ctx.restore();
+  if (n > 0) {
+    ctx.globalCompositeOperation = 'lighter';
+    for (let k = 0; k < 3; k++) {
+      ctx.fillStyle = `rgba(255,230,200,${n * .18 * (.5 + .5 * Math.sin(E.t * 4 + k))})`;
+      ctx.fillRect(x - 1.5 * s + Math.sin(E.t * 3 + k) * s, y + 2 * s + k * 2.5 * s, 3 * s, Math.max(1, .8 * s));
+    }
+    ctx.globalCompositeOperation = 'source-over';
+  }
+}
 
-      particulas = particulas.filter(p => {
-        p.x += p.vx;
-        p.y += p.vy;
-        p.vy += 0.04;
-        p.vida -= 0.012;
-        if (p.vida <= 0) return false;
-
-        ctx.globalAlpha = p.vida;
-        ctx.fillStyle = p.color;
-        ctx.shadowBlur = 14;
-        ctx.shadowColor = p.color;
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, p.tam, 0, Math.PI * 2);
-        ctx.fill();
-        return true;
+/* ---------- pájaros: aletean a ratos y planean a ratos ---------- */
+let bandada = [], proximaBandada = 7;
+function dibujarPajaros(dt) {
+  const s = E.escala;
+  proximaBandada -= dt;
+  if (proximaBandada <= 0 && E.dia < .72 && !bandada.length && !E.reducido) {
+    const dir = Math.random() < .55 ? -1 : 1, n = 3 + Math.floor(Math.random() * 5);
+    const y0 = E.horizonte * (.4 + Math.random() * .3), x0 = dir < 0 ? E.W + 30 : -30;
+    const lejos = .7 + Math.random() * .5;
+    for (let i = 0; i < n; i++) {
+      bandada.push({
+        x: x0 - dir * i * (16 + Math.random() * 12) * s,
+        y: y0 + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 7 * s + (Math.random() - .5) * 6 * s,
+        v: dir * (30 + Math.random() * 5) * s * lejos,
+        e: (4.5 + Math.random() * 2) * s * lejos,
+        fase: Math.random() * 6.283, aleteo: 5.5 + Math.random() * 1.5, ritmo: Math.random() * 10
       });
-
-      ctx.globalAlpha = 1;
-      ctx.shadowBlur = 0;
-
-      requestAnimationFrame(animarFuegos);
     }
+    proximaBandada = 26 + Math.random() * 30;
+  }
+  if (!bandada.length) return;
+  ctx.strokeStyle = rgba(mezcla([22, 12, 36], E.estado.c[2], .2), .9);
+  ctx.lineWidth = Math.max(1, 1.2 * s); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  ctx.beginPath();
+  for (const b of bandada) {
+    b.x += b.v * dt;
+    b.y += Math.sin(E.t * .7 + b.fase) * .06 * s;
+    const aletea = Math.sin(E.t * .4 + b.ritmo) > -.25;
+    const ala = aletea ? Math.sin(E.t * b.aleteo + b.fase) : .3 + Math.sin(E.t + b.fase) * .05;
+    const { x, y, e } = b, punta = -ala * e * .6, codo = -ala * e * .22 - e * .2;
+    ctx.moveTo(x - e, y + punta); ctx.quadraticCurveTo(x - e * .45, y + codo, x, y + e * .08);
+    ctx.quadraticCurveTo(x + e * .45, y + codo, x + e, y + punta);
+  }
+  ctx.stroke();
+  bandada = bandada.filter(b => b.v < 0 ? b.x > -120 : b.x < E.W + 120);
+}
 
-    function iniciarFuegos() {
-      animarFuegos();
-      // Lanzar fuegos INFINITAMENTE cada 650ms
-      setInterval(() => {
-        const x = Math.random() * canvas.width;
-        const y = canvas.height * 0.2 + Math.random() * canvas.height * 0.4;
-        crearExplosion(x, y);
-      }, 650);
+/* ---------- palmeras: cada hoja se mueve con su propio retraso ---------- */
+let palmeras = [];
+function crearPalmeras() {
+  const W = E.W, H = E.H, s = E.escala, movil = W / H < .8;
+  const def = movil ? [
+    { b: [-.1, 1.03], c: [.1, .52], g: 13, L: 150, sem: 11, p: 1 },
+    { b: [1.12, 1.03], c: [.92, .6], g: 12, L: 140, sem: 23, p: .95 }
+  ] : [
+    { b: [.01, 1.03], c: [.12, .27], g: 16, L: 205, sem: 11, p: 1 },
+    { b: [.21, 1.03], c: [.245, .5], g: 9.5, L: 125, sem: 5, p: .74 },
+    { b: [1.04, 1.03], c: [.905, .31], g: 15, L: 190, sem: 23, p: .93 }
+  ];
+  palmeras = def.map(o => {
+    const r = azar(o.sem);
+    const hojas = [-168, -146, -122, -100, -78, -56, -32, -10, 8, 30, 150, 172].map(a => {
+      const ang = (a + (r() * 2 - 1) * 9) * Math.PI / 180;
+      const horizontal = Math.abs(Math.cos(ang));
+      return { ang, largo: (Math.sin(ang) > .3 ? .76 : horizontal > .6 ? 1 : .8) * (.9 + r() * .2), flex: .7 + r() * .6, fase: r() * 6.283, folio: r() };
+    });
+    hojas.push({ ang: (98 + r() * 18) * Math.PI / 180, largo: .48, flex: .35, fase: r() * 6.283, folio: r(), seca: true });
+    return { bx: o.b[0] * W, by: o.b[1] * H, cx: o.c[0] * W, cy: o.c[1] * H, g: o.g * s, L: o.L * s, p: o.p, hojas };
+  });
+}
+
+function viento(t) {
+  const rafaga = Math.pow(Math.max(0, Math.sin(t * .09 + 1)), 8) * .8;   // de vez en cuando, una racha
+  return .25 + .45 * Math.sin(t * .47) + .25 * Math.sin(t * 1.13 + 1.7) + .12 * Math.sin(t * 2.3 + .4) + rafaga;
+}
+
+function dibujarPalmera(pa, color) {
+  const { bx, by, g, L } = pa, t = E.t;
+  const w0 = viento(t);
+  const cx = pa.cx + w0 * g * .45, cy = pa.cy + Math.abs(w0) * g * .05;
+  const kx = lerp(bx, pa.cx, .12), ky = lerp(by, pa.cy, .5);
+  // tronco con anillos en el contorno
+  const N = 40, izq = [], der = [];
+  for (let i = 0; i <= N; i++) {
+    const u = i / N, a = (1 - u) * (1 - u), b = 2 * (1 - u) * u, c = u * u;
+    const x = a * bx + b * kx + c * cx, y = a * by + b * ky + c * cy;
+    const dx = 2 * (1 - u) * (kx - bx) + 2 * u * (cx - kx), dy = 2 * (1 - u) * (ky - by) + 2 * u * (cy - ky);
+    const n = Math.hypot(dx, dy), nx = -dy / n, ny = dx / n;
+    const ancho = g * (1 - .42 * u) * (1 + .4 * Math.pow(1 - u, 10)) * (1 + .055 * Math.sin(u * 150)) / 2;
+    izq.push(x + nx * ancho, y + ny * ancho); der.push(x - nx * ancho, y - ny * ancho);
+  }
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.moveTo(izq[0], izq[1]);
+  for (let i = 2; i < izq.length; i += 2) ctx.lineTo(izq[i], izq[i + 1]);
+  for (let i = der.length - 2; i >= 0; i -= 2) ctx.lineTo(der[i], der[i + 1]);
+  ctx.fill();
+
+  // hojas: nervio central + foliolos que cuelgan por su peso
+  const nervios = new Path2D(), foliolos = new Path2D();
+  for (const h of pa.hojas) {
+    const w = viento(t - h.fase * .25 - .3) * h.flex * pa.p;
+    const Lh = L * h.largo, dx = Math.cos(h.ang), dy = Math.sin(h.ang), hor = Math.abs(dx);
+    const lado = dx >= 0 ? 1 : -1;
+    const p1x = cx + dx * Lh * .5 + w * Lh * .06, p1y = cy + dy * Lh * .5 - Lh * .12 * (1 - Math.max(0, dy));
+    const p2x = cx + dx * Lh * .92 + lado * Lh * .1 * (1 - hor) + w * Lh * .14;
+    const p2y = cy + dy * Lh * .92 + Lh * (h.seca ? .1 : .16 + .36 * hor) - Math.abs(w) * Lh * .03;
+    nervios.moveTo(cx, cy); nervios.quadraticCurveTo(p1x, p1y, p2x, p2y);
+    const n = h.seca ? 12 : 24;
+    for (let k = 0; k < n; k++) {
+      const u = .07 + k * (.93 / n), a = (1 - u) * (1 - u), b = 2 * (1 - u) * u, c = u * u;
+      const x = a * cx + b * p1x + c * p2x, y = a * cy + b * p1y + c * p2y;
+      let tx = 2 * (1 - u) * (p1x - cx) + 2 * u * (p2x - p1x), ty = 2 * (1 - u) * (p1y - cy) + 2 * u * (p2y - p1y);
+      const tn = Math.hypot(tx, ty); tx /= tn; ty /= tn;
+      const lf = Lh * (h.seca ? .14 * (.6 + .4 * Math.sin(k * 7.3)) : .26 * Math.pow(Math.sin(Math.PI * Math.min(1, u * 1.15)), .6) * (1 - .3 * u) + .015);
+      for (let sgn = -1; sgn <= 1; sgn += 2) {
+        let ux = h.seca ? tx * .15 : tx * .5 - ty * sgn * .9, uy = h.seca ? 1 : ty * .5 + tx * sgn * .9 + .75;
+        const un = Math.hypot(ux, uy); ux /= un; uy /= un;
+        const giro = Math.sin(t * (6 + h.folio * 3) + u * 11 + sgn) * .1 * (.35 + Math.abs(w));
+        const cs = Math.cos(giro), sn = Math.sin(giro);
+        const vx = ux * cs - uy * sn, vy = ux * sn + uy * cs;
+        foliolos.moveTo(x, y);
+        foliolos.quadraticCurveTo(x + vx * lf * .55, y + vy * lf * .55 + lf * .16, x + vx * lf, y + vy * lf);
+      }
     }
+  }
+  ctx.strokeStyle = color; ctx.lineCap = 'round';
+  ctx.lineWidth = Math.max(1.4, g * .17); ctx.stroke(nervios);
+  ctx.lineWidth = Math.max(.9, g * .075); ctx.stroke(foliolos);
+  // corona y cocos
+  ctx.beginPath(); ctx.ellipse(cx, cy + g * .2, g * .55, g * .4, 0, 0, 6.283); ctx.fill();
+  for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.arc(cx + (i - 1) * g * .36, cy + g * .55 + (i % 2) * g * .14, g * .22, 0, 6.283); ctx.fill(); }
+}
 
-    // ====== CUENTA ATRÁS AL PRÓXIMO CUMPLEAÑOS (27 MAYO 2027) ======
-    function actualizarCuentaAtras() {
-      const ahora = new Date();
+function dibujarPalmeras(c) {
+  const base = mezcla([15, 8, 25], [3, 3, 9], E.dia);
+  for (const pa of palmeras) {
+    const color = mezcla(base, c[3], (1 - pa.p) * .5);
+    ctx.save();
+    ctx.translate(E.raton.sx * 16 * pa.p, E.raton.sy * 6 * pa.p);
+    dibujarPalmera(pa, rgba(color));
+    ctx.restore();
+  }
+}
 
-      // Cumpleaños fijo: 27 de mayo de 2027
-      const cumple = new Date(2027, 4, 27, 0, 0, 0);
-      const diff = cumple - ahora;
+/* ---------- el bucle ---------- */
+E.alMedir = () => { crearEstrellas(); crearCiudad(); crearPalmeras(); crearBrillos(); };
+E.alMedir();
+E.estado = { c: E.paleta(0), sol: datosSol() };
 
-      // Si ya pasó (después del 27/05/2027), recalcular para el siguiente año
-      if (diff < 0) {
-        const anioActual = ahora.getFullYear();
-        let anioSiguiente = anioActual;
-        if (ahora.getMonth() > 4 || (ahora.getMonth() === 4 && ahora.getDate() >= 27)) {
-          anioSiguiente = anioActual + 1;
+let ultimo = performance.now();
+function fotograma(ahora) {
+  const dt = Math.min(.05, Math.max(0, (ahora - ultimo) / 1000));
+  ultimo = ahora;
+  if (!E.reducido) E.t += dt;
+  const objetivo = Math.max(E.diaObjetivo, E.minimoNoche);
+  E.dia += (objetivo - E.dia) * (1 - Math.exp(-dt * (E.reducido ? 30 : 1.6)));
+  const k = 1 - Math.exp(-dt * 2.2);
+  E.raton.sx += (E.raton.x - E.raton.sx) * k;
+  E.raton.sy += (E.raton.y - E.raton.sy) * k;
+
+  ctx.setTransform(E.dpr, 0, 0, E.dpr, 0, 0);
+  const c = E.paleta(E.dia), sol = datosSol();
+  E.estado = { c, sol };
+  E.lunaX = E.W * .68 + E.raton.sx * -2.5;
+
+  dibujarCielo(c);
+  dibujarEstrellas(E.dia);
+  dibujarLuna(sol);
+  dibujarSol(sol);
+  for (const capa of E.nubes) dibujarNubes(capa);
+  // el sol se adivina a través de las nubes finas, como a través de un velo
+  ctx.globalAlpha = .62; dibujarSol(sol); ctx.globalAlpha = 1;
+  dibujarResplandor(sol, 1);
+  if (window.Fuegos) Fuegos.cielo(dt);
+  dibujarCiudad(c);
+  dibujarMar(c, sol);
+  if (window.Fuegos) Fuegos.agua();
+  dibujarBarco(c);
+  dibujarPajaros(dt);
+  dibujarPalmeras(c);
+  requestAnimationFrame(fotograma);
+}
+requestAnimationFrame(fotograma);
+  </script>
+
+  <!-- 3 · Fuegos artificiales y sonido ambiente -->
+  <script>
+(function () {
+  'use strict';
+
+  /* ---------- sonido: estruendo lejano (que llega tarde, como en la vida real) y el mar ---------- */
+  const Sonido = {
+    ac: null, maestro: null, ruido: null, encendido: true,
+    iniciar() {
+      if (this.ac) return;
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      this.ac = new AC();
+      this.maestro = this.ac.createGain();
+      this.maestro.gain.value = .9;
+      this.maestro.connect(this.ac.destination);
+      // ruido blanco reutilizable
+      const n = this.ac.sampleRate * 2, b = this.ac.createBuffer(1, n, this.ac.sampleRate), d = b.getChannelData(0);
+      for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
+      this.ruido = b;
+      this.oleaje();
+    },
+    oleaje() {
+      // ruido marrón muy filtrado: olas rompiendo a lo lejos
+      const ac = this.ac, n = ac.sampleRate * 6, b = ac.createBuffer(1, n, ac.sampleRate), d = b.getChannelData(0);
+      let ultimo = 0;
+      for (let i = 0; i < n; i++) { ultimo = (ultimo + .02 * (Math.random() * 2 - 1)) / 1.02; d[i] = ultimo * 3.2; }
+      const src = ac.createBufferSource(); src.buffer = b; src.loop = true;
+      const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 520;
+      const g = ac.createGain(); g.gain.value = 0;
+      g.gain.setTargetAtTime(.05, ac.currentTime + 1, 4);
+      const lfo = ac.createOscillator(), lfoG = ac.createGain();
+      lfo.frequency.value = .085; lfoG.gain.value = .03;
+      lfo.connect(lfoG); lfoG.connect(g.gain);
+      src.connect(lp); lp.connect(g); g.connect(this.maestro);
+      src.start(); lfo.start();
+    },
+    estruendo(retraso, fuerza) {
+      if (!this.ac || !this.encendido) return;
+      const ac = this.ac, t0 = ac.currentTime + retraso;
+      const src = ac.createBufferSource(); src.buffer = this.ruido;
+      const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 300 + Math.random() * 260; lp.Q.value = .6;
+      const g = ac.createGain();
+      g.gain.setValueAtTime(0, t0);
+      g.gain.linearRampToValueAtTime(.34 * fuerza, t0 + .012);
+      g.gain.exponentialRampToValueAtTime(.0008, t0 + 1.9);
+      src.connect(lp); lp.connect(g); g.connect(this.maestro);
+      src.start(t0, Math.random() * 1.5, 2);
+      const o = ac.createOscillator(), og = ac.createGain();
+      o.frequency.setValueAtTime(62, t0); o.frequency.exponentialRampToValueAtTime(34, t0 + .5);
+      og.gain.setValueAtTime(0, t0); og.gain.linearRampToValueAtTime(.22 * fuerza, t0 + .01); og.gain.exponentialRampToValueAtTime(.0008, t0 + .7);
+      o.connect(og); og.connect(this.maestro); o.start(t0); o.stop(t0 + .8);
+    },
+    crepitar(retraso, duracion) {
+      if (!this.ac || !this.encendido) return;
+      const ac = this.ac, hp = ac.createBiquadFilter(), g = ac.createGain();
+      hp.type = 'highpass'; hp.frequency.value = 2200; g.gain.value = .07;
+      hp.connect(g); g.connect(this.maestro);
+      for (let i = 0; i < 26; i++) {
+        const t = ac.currentTime + retraso + Math.random() * duracion;
+        const s = ac.createBufferSource(); s.buffer = this.ruido;
+        const e = ac.createGain(); e.gain.setValueAtTime(.6 + Math.random() * .4, t); e.gain.exponentialRampToValueAtTime(.001, t + .025);
+        s.connect(e); e.connect(hp); s.start(t, Math.random() * 1.8, .03);
+      }
+    },
+    silenciar(si) {
+      this.encendido = !si;
+      if (this.ac) this.maestro.gain.setTargetAtTime(si ? 0 : .9, this.ac.currentTime, .25);
+    }
+  };
+
+  /* ---------- fuegos ---------- */
+  const PALETA = ['#ff6fa8', '#ffb35c', '#ffe29a', '#7fe3d6', '#b88cff', '#ff5c6c', '#fff4e8', '#ff8a5c'].map(hex);
+  const ORO = hex('#ffc274'), BLANCO = [255, 250, 240];
+  const elegir = l => l[Math.floor(Math.random() * l.length)];
+  const TIPOS = [['peonia', .24], ['doble', .18], ['sauce', .15], ['anillo', .1], ['brillo', .15], ['palmera', .18]];
+  function tipoAlAzar() {
+    let r = Math.random();
+    for (const [t, p] of TIPOS) { if ((r -= p) <= 0) return t; }
+    return 'peonia';
+  }
+
+  const sprites = new Map();
+  function sprite(c) {
+    const clave = c.join();
+    let s = sprites.get(clave);
+    if (s) return s;
+    s = document.createElement('canvas'); s.width = s.height = 32;
+    const g = s.getContext('2d'), r = g.createRadialGradient(16, 16, 0, 16, 16, 16);
+    r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(.18, rgba(c, .95));
+    r.addColorStop(.45, rgba(c, .22)); r.addColorStop(1, rgba(c, 0));
+    g.fillStyle = r; g.fillRect(0, 0, 32, 32);
+    sprites.set(clave, s);
+    return s;
+  }
+
+  let cohetes = [], chispas = [], humos = [], destellos = [], explosiones = [];
+  let activo = false, reloj = 2.5;
+  const k = () => E.H / 900;
+
+  function lanzar(o = {}) {
+    if (E.reducido) return;
+    const kk = k();
+    const x = o.x ?? E.W * (.2 + Math.random() * .6);
+    const cima = o.y ?? E.horizonte * (.16 + Math.random() * .42);
+    const g = 150 * kk;
+    cohetes.push({
+      x, y: E.horizonte, vx: (Math.random() - .5) * 16 * kk,
+      vy: -Math.sqrt(2 * g * (E.horizonte - cima)), g,
+      tipo: o.tipo || tipoAlAzar(), color: o.color, edad: 0
+    });
+  }
+
+  function chispa(x, y, vx, vy, o) {
+    chispas.push(Object.assign({ x, y, px: x, py: y, vx, vy, vida: 1, edad: 0, decae: .5, arrastre: 1.4, g: 55 * k(), color: BLANCO, cola: .05, tam: 1.6 }, o));
+  }
+
+  function esfera() { // dirección al azar en 3D proyectada: así se ven de verdad las palmeras de fuego
+    const z = Math.random() * 2 - 1, a = Math.random() * 6.283, r = Math.sqrt(1 - z * z);
+    return [Math.cos(a) * r, Math.sin(a) * r];
+  }
+
+  function explotar(c) {
+    const kk = k(), col = c.color || elegir(PALETA), col2 = elegir(PALETA), x = c.x, y = c.y;
+    const v = (135 + Math.random() * 40) * kk * (E.H / E.horizonte > 1.6 ? .9 : 1);
+    switch (c.tipo) {
+      case 'doble':
+        for (let i = 0; i < 95; i++) { const [dx, dy] = esfera(); chispa(x, y, dx * v, dy * v, { color: col, decae: 1 / (1.7 + Math.random() * .6), centellea: Math.random() < .3 }); }
+        for (let i = 0; i < 50; i++) { const [dx, dy] = esfera(); chispa(x, y, dx * v * .5, dy * v * .5, { color: col2, decae: 1 / (1.3 + Math.random() * .5), tam: 1.4 }); }
+        break;
+      case 'sauce':
+        for (let i = 0; i < 95; i++) { const [dx, dy] = esfera(); chispa(x, y, dx * v * .85, dy * v * .85, { color: ORO, decae: 1 / (3.2 + Math.random() * 1.2), arrastre: 2.1, g: 28 * kk, cola: .22, tam: 1.3, centellea: true }); }
+        break;
+      case 'anillo': {
+        const inc = Math.random() * 1.2 + .3, giro = Math.random() * 6.283;
+        for (let i = 0; i < 72; i++) {
+          const a = i / 72 * 6.283, px = Math.cos(a), py = Math.sin(a) * Math.cos(inc);
+          chispa(x, y, (px * Math.cos(giro) - py * Math.sin(giro)) * v, (px * Math.sin(giro) + py * Math.cos(giro)) * v, { color: col, decae: 1 / (1.8 + Math.random() * .4), tam: 1.8 });
         }
-        const cumpleFuturo = new Date(anioSiguiente, 4, 27, 0, 0, 0);
-        const diffFuturo = cumpleFuturo - ahora;
-        mostrarCuenta(diffFuturo);
-        return;
+        for (let i = 0; i < 18; i++) { const [dx, dy] = esfera(); chispa(x, y, dx * v * .25, dy * v * .25, { color: col2, decae: .9 }); }
+        break;
       }
-
-      mostrarCuenta(diff);
+      case 'brillo':
+        for (let i = 0; i < 90; i++) { const [dx, dy] = esfera(); chispa(x, y, dx * v, dy * v, { color: mezcla(BLANCO, ORO, .4), decae: 1 / (1.8 + Math.random() * .7), crepita: true, tam: 1.3 }); }
+        Sonido.crepitar(1.1 + Math.random() * .4, 1.2);
+        break;
+      case 'palmera': {
+        const n = 7 + Math.floor(Math.random() * 3);
+        for (let i = 0; i < n; i++) {
+          const a = i / n * 6.283 + Math.random() * .3;
+          chispa(x, y, Math.cos(a) * v * 1.1, Math.sin(a) * v * 1.1 - 20 * kk, { color: ORO, decae: 1 / 2.6, arrastre: 1.05, g: 70 * kk, cometa: true, tam: 2.4, cola: .03 });
+        }
+        break;
+      }
+      default:
+        for (let i = 0; i < 120; i++) { const [dx, dy] = esfera(); chispa(x, y, dx * v, dy * v, { color: col, decae: 1 / (1.6 + Math.random() * .8), centellea: Math.random() < .5 }); }
     }
+    const luz = c.tipo === 'sauce' || c.tipo === 'palmera' ? ORO : col;
+    destellos.push({ x, y, color: luz, vida: 1 });
+    explosiones.push({ x, color: luz, energia: 1 });
+    humos.push({ x, y, r: 24 * kk, vida: 1 });
+    // el sonido viaja más despacio que la luz
+    Sonido.estruendo(.55 + Math.random() * .9, .6 + Math.random() * .4);
+    if (chispas.length > 2600) chispas.splice(0, chispas.length - 2600);
+  }
 
-    function mostrarCuenta(diff) {
-      const d = Math.floor(diff / 86400000);
-      const h = Math.floor((diff % 86400000) / 3600000);
-      const m = Math.floor((diff % 3600000) / 60000);
-      const s = Math.floor((diff % 60000) / 1000);
-
-      document.getElementById('cuentaAtras').innerHTML = `
-        <div class="cuenta-bloque">
-          <div class="cuenta-valor">${String(d).padStart(3, '0')}</div>
-          <div class="cuenta-label">Días</div>
-        </div>
-        <div class="cuenta-bloque">
-          <div class="cuenta-valor">${String(h).padStart(2, '0')}</div>
-          <div class="cuenta-label">Horas</div>
-        </div>
-        <div class="cuenta-bloque">
-          <div class="cuenta-valor">${String(m).padStart(2, '0')}</div>
-          <div class="cuenta-label">Minutos</div>
-        </div>
-        <div class="cuenta-bloque">
-          <div class="cuenta-valor">${String(s).padStart(2, '0')}</div>
-          <div class="cuenta-label">Segundos</div>
-        </div>
-      `;
-    }
-
-    // ====== CONTROL MÚSICA ======
-    function toggleMusica() {
-      const audio = document.getElementById('audio');
-      const btn = document.getElementById('btnMusica');
-      if (musicaActiva) {
-        audio.pause();
-        btn.innerHTML = '♪ Activar música';
-        musicaActiva = false;
-      } else {
-        audio.play();
-        btn.innerHTML = '♪ Pausar música';
-        musicaActiva = true;
+  function cielo(dt) {
+    if (E.reducido) return;
+    const kk = k();
+    // programación: casi nada con luz, más a medida que anochece; el día del cumple, fiesta
+    if (activo) {
+      reloj -= dt;
+      if (reloj <= 0) {
+        const noche = suave(.25, .9, E.dia);
+        lanzar();
+        if (E.minimoNoche > 0) { if (Math.random() < .4) lanzar(); reloj = .45 + Math.random() * .8; }
+        else { if (noche > .7 && Math.random() < .3) setTimeout(() => lanzar(), 260); reloj = lerp(10, 2.3, noche) * (.6 + Math.random() * .8); }
       }
     }
+    if (!cohetes.length && !chispas.length && !humos.length && !destellos.length) return;
+
+    const viento = 7 * kk;
+    let flash = 0;
+    // destellos: iluminan el aire y el humo
+    ctx.globalCompositeOperation = 'screen';
+    destellos = destellos.filter(d => {
+      d.vida -= dt * 2.4;
+      if (d.vida <= 0) return false;
+      const a = d.vida * d.vida;
+      flash += a;
+      const R = 190 * kk;
+      const g = ctx.createRadialGradient(d.x, d.y, 0, d.x, d.y, R);
+      g.addColorStop(0, rgba(mezcla(d.color, BLANCO, .5), .38 * a)); g.addColorStop(1, rgba(d.color, 0));
+      ctx.fillStyle = g; ctx.fillRect(d.x - R, d.y - R, R * 2, R * 2);
+      ctx.fillStyle = rgba(d.color, .045 * a);
+      ctx.fillRect(0, 0, E.W, E.horizonte);
+      return true;
+    });
+    // humo
+    ctx.globalCompositeOperation = 'source-over';
+    humos = humos.filter(h => {
+      h.vida -= dt / 9; h.r += dt * 9 * kk; h.x += viento * dt * .8; h.y -= dt * 1.5 * kk;
+      if (h.vida <= 0) return false;
+      const a = h.vida * (.035 + .2 * Math.min(1, flash));
+      const g = ctx.createRadialGradient(h.x, h.y, 0, h.x, h.y, h.r * 2.2);
+      g.addColorStop(0, `rgba(150,128,168,${a})`); g.addColorStop(1, 'rgba(150,128,168,0)');
+      ctx.fillStyle = g; ctx.fillRect(h.x - h.r * 2.2, h.y - h.r * 2.2, h.r * 4.4, h.r * 4.4);
+      return true;
+    });
+
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.lineCap = 'round';
+    // cohetes subiendo con su estela temblorosa
+    cohetes = cohetes.filter(c => {
+      c.edad += dt;
+      c.vy += c.g * dt;
+      c.x += (c.vx + Math.sin(c.edad * 23) * 6 * kk) * dt;
+      c.y += c.vy * dt;
+      for (let i = 0; i < 2; i++) chispa(c.x, c.y, (Math.random() - .5) * 18 * kk, (Math.random() * 25 + 5) * kk, { color: ORO, decae: 1 / (.35 + Math.random() * .4), arrastre: 3, g: 30 * kk, tam: .9, cola: .02 });
+      const brillo = .7 + Math.random() * .3;
+      ctx.globalAlpha = brillo;
+      const s = sprite(ORO), r = 5 * kk;
+      ctx.drawImage(s, c.x - r, c.y - r, r * 2, r * 2);
+      if (c.vy >= -14 * kk) { explotar(c); return false; }
+      return true;
+    });
+    // chispas
+    const nuevas = [];
+    chispas = chispas.filter(p => {
+      p.px = p.x; p.py = p.y;
+      const fr = Math.exp(-p.arrastre * dt);
+      p.vx *= fr; p.vy = p.vy * fr + p.g * dt;
+      p.x += (p.vx + viento) * dt; p.y += p.vy * dt;
+      p.vida -= p.decae * dt; p.edad += dt;
+      if (p.vida <= 0) return false;
+      let a = Math.pow(p.vida, 1.3);
+      if (p.centellea && p.vida < .4) a *= Math.random() < .5 ? 1 : .15;
+      const col = p.edad < .12 ? mezcla(BLANCO, p.color, p.edad / .12) : p.color;
+      ctx.globalAlpha = 1;
+      ctx.strokeStyle = rgba(col, a * .75);
+      ctx.lineWidth = p.tam * kk;
+      ctx.beginPath();
+      ctx.moveTo(p.x - p.vx * p.cola - viento * p.cola, p.y - p.vy * p.cola);
+      ctx.lineTo(p.x, p.y);
+      ctx.stroke();
+      const r = p.tam * 2.6 * kk;
+      ctx.globalAlpha = a * .8;
+      ctx.drawImage(sprite(p.color), p.x - r, p.y - r, r * 2, r * 2);
+      if (p.cometa && Math.random() < .9) nuevas.push([p.x, p.y, (Math.random() - .5) * 10 * kk, (Math.random() - .5) * 10 * kk, { color: ORO, decae: 1 / (.7 + Math.random() * .5), arrastre: 3, g: 35 * kk, tam: 1, cola: .02, vida: p.vida }]);
+      if (p.crepita && p.vida < .5 && Math.random() < dt * 4) nuevas.push([p.x, p.y, 0, 0, { color: BLANCO, decae: 14, arrastre: 0, g: 0, tam: 2.2, cola: 0 }]);
+      return true;
+    });
+    for (const n of nuevas) chispa(...n);
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
+    explosiones = explosiones.filter(x => (x.energia -= dt / 2.4) > 0);
+  }
+
+  // sus reflejos en el mar: columnas de color que tiemblan
+  function agua() {
+    for (const x of explosiones) {
+      E.caminoDeLuz(x.x, 3 * E.escala, 46 * E.escala, x.energia * x.energia * .7, x.color, x.color, .6, .6);
+    }
+    let flash = 0;
+    for (const d of destellos) flash += d.vida * d.vida;
+    if (flash > 0) {
+      ctx.globalCompositeOperation = 'screen';
+      const g = ctx.createLinearGradient(0, E.horizonte, 0, E.H);
+      g.addColorStop(0, `rgba(255,210,190,${Math.min(.12, .06 * flash)})`); g.addColorStop(.4, 'rgba(255,210,190,0)');
+      ctx.fillStyle = g; ctx.fillRect(0, E.horizonte, E.W, E.H - E.horizonte);
+      ctx.globalCompositeOperation = 'source-over';
+    }
+  }
+
+  // un final de verdad: muchos a la vez, de abajo arriba
+  function final() {
+    const tipos = ['palmera', 'doble', 'sauce', 'brillo', 'peonia', 'anillo', 'palmera', 'sauce', 'doble', 'brillo', 'palmera'];
+    tipos.forEach((tipo, i) => setTimeout(() => lanzar({ tipo, x: E.W * (.18 + (i % 5) * .16 + Math.random() * .05) }), i * 420 + Math.random() * 200));
+  }
+
+  window.Fuegos = {
+    cielo, agua, lanzar, final, Sonido,
+    activar() { activo = true; },
+    celebrar() { lanzar({ tipo: 'palmera', x: E.W * .5, y: E.horizonte * .3 }); }
+  };
+})();
+  </script>
+
+  <!-- 4 · La historia: frases, cuenta atrás, cifras, carta -->
+  <script>
+(function () {
+  'use strict';
+  const $ = id => document.getElementById(id);
+
+  // la historia siempre empieza en la hora dorada, aunque el navegador recuerde dónde lo dejaste
+  if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+  scrollTo(0, 0);
+
+  /* ---------- fechas ---------- */
+  const NACIMIENTO = new Date(2007, 4, 27);
+  const CUMPLE_19 = new Date(2026, 4, 27);
+  const CUMPLE_20 = new Date(2027, 4, 27);
+  const FIN_CUMPLE = new Date(2027, 4, 28);
+  const DIA = 86400000;
+
+  // para probar: ?simular=cumple · ?simular=medianoche (10 s antes) · ?simular=despues
+  const sim = new URLSearchParams(location.search).get('simular');
+  const desfase = sim === 'cumple' ? CUMPLE_20.getTime() + 21 * 3600000 - Date.now()
+    : sim === 'medianoche' ? CUMPLE_20.getTime() - 10000 - Date.now()
+    : sim === 'despues' ? CUMPLE_20.getTime() + 40 * DIA - Date.now() : 0;
+  const ahora = () => new Date(Date.now() + desfase);
+
+  const miles = n => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+
+  /* ---------- apertura ---------- */
+  const FRASES = [
+    'Hace casi veinte años, un 27 de mayo, *empezaste tú*.',
+    'Desde entonces, miles de mañanas. Miles de atardeceres como este.',
+    'Gente que llegó. Gente que se quedó.',
+    'Cosas que salieron bien, y otras que te enseñaron más.',
+    'Todo eso te ha traído *hasta aquí*.',
+    'Y lo mejor…',
+    '…todavía está *por llegar*.'
+  ];
+
+  function enPalabras(texto) {
+    let dentro = false;
+    return texto.split(' ').map((w, i) => {
+      const [, a, palabra, c, resto] = w.match(/^(\*?)([^*]*)(\*?)(.*)$/);
+      const em = dentro || !!a;
+      if (a) dentro = true;
+      if (c) dentro = false;
+      return `<span class="palabra" style="--i:${i}">${em ? `<em>${palabra}</em>` : palabra}${resto}</span>`;
+    }).join(' ');
+  }
+
+  const frase = $('frase'), audio = $('audio');
+  let indice = 0, temporizador = null, terminada = false, abierta = false;
+
+  function abrir() {
+    if (abierta) return;
+    abierta = true;
+    $('inicio').classList.add('fuera');
+    iniciarSonido();
+    temporizador = setTimeout(() => { $('historia').classList.add('activa'); siguienteFrase(); }, E.reducido ? 0 : 2600);
+  }
+
+  function siguienteFrase() {
+    if (indice >= FRASES.length) return terminar();
+    const texto = FRASES[indice], ultima = indice === FRASES.length - 1;
+    frase.classList.remove('visible', 'saliendo');
+    frase.innerHTML = enPalabras(texto);
+    void frase.offsetWidth;
+    frase.classList.add('visible');
+    if (ultima) setTimeout(() => window.Fuegos && Fuegos.celebrar(), 900); // el primer fuego, justo aquí
+    const n = texto.split(' ').length;
+    const lectura = 1400 + n * 280 + (ultima ? 2600 : 1500);
+    indice++;
+    temporizador = setTimeout(() => {
+      frase.classList.add('saliendo');
+      temporizador = setTimeout(siguienteFrase, 1000);
+    }, lectura);
+  }
+
+  function terminar() {
+    if (terminada) return;
+    terminada = true;
+    clearTimeout(temporizador);
+    $('historia').classList.remove('activa');
+    scrollTo(0, 0);
+    document.body.classList.remove('bloqueado');
+    $('contenido').classList.add('visible');
+    $('btnMusica').classList.add('visible');
+    if (window.Fuegos) Fuegos.activar();
+    actualizar();
+  }
+
+  $('btnAbrir').addEventListener('click', abrir);
+  $('btnSaltar').addEventListener('click', terminar);
+  setTimeout(() => $('btnAbrir').focus({ preventScroll: true }), 2300); // con Enter también se abre
+
+  /* ---------- sonido ---------- */
+  let sonando = true;
+  function fundido(objetivo, ms, alTerminar) {
+    const ini = audio.volume, t0 = performance.now();
+    (function paso(t) {
+      const k = Math.min(1, (t - t0) / ms);
+      audio.volume = ini + (objetivo - ini) * k * k * (3 - 2 * k);
+      if (k < 1) requestAnimationFrame(paso); else if (alTerminar) alTerminar();
+    })(t0);
+  }
+  function iniciarSonido() {
+    if (window.Fuegos) Fuegos.Sonido.iniciar();
+    audio.volume = 0;
+    audio.play().then(() => fundido(.7, 7000)).catch(() => {});
+  }
+  $('btnMusica').addEventListener('click', () => {
+    sonando = !sonando;
+    const b = $('btnMusica');
+    b.classList.toggle('pausada', !sonando);
+    b.setAttribute('aria-label', sonando ? 'Silenciar sonido' : 'Activar sonido');
+    $('txtMusica').textContent = sonando ? 'Sonido' : 'Silencio';
+    if (window.Fuegos) Fuegos.Sonido.silenciar(!sonando);
+    if (sonando) { audio.play().then(() => fundido(.7, 1500)).catch(() => {}); }
+    else fundido(0, 700, () => audio.pause());
+  });
+
+  /* ---------- la tarde avanza con el scroll ---------- */
+  const indicacion = document.querySelector('.indicacion');
+  function alDesplazar() {
+    const total = document.documentElement.scrollHeight - innerHeight;
+    E.diaObjetivo = total > 0 ? clamp(scrollY / total) : 0;
+    indicacion.style.opacity = String(clamp(1 - scrollY / 220));
+  }
+  addEventListener('scroll', alDesplazar, { passive: true });
+  addEventListener('resize', alDesplazar);
+
+  const observador = new IntersectionObserver(entradas => {
+    for (const e of entradas) {
+      if (!e.isIntersecting) continue;
+      e.target.classList.add('dentro');
+      if (e.target.closest('.cierre') && window.Fuegos) setTimeout(Fuegos.final, 1200);
+      observador.unobserve(e.target);
+    }
+  }, { threshold: .3 });
+  document.querySelectorAll('.revelar').forEach(el => observador.observe(el));
+
+  /* ---------- cuenta atrás con dígitos que ruedan ---------- */
+  const cuenta = $('cuenta');
+  let modo = null;
+
+  function montar(campos) {
+    cuenta.classList.remove('fiesta');
+    cuenta.innerHTML = campos.map(([id], i) =>
+      (i ? '<span class="cuenta-sep" aria-hidden="true">·</span>' : '') +
+      `<div class="cuenta-bloque"><div class="cuenta-valor" id="v-${id}"></div><div class="cuenta-label" id="l-${id}"></div></div>`).join('');
+  }
+
+  function poner(id, valor, cifras, singular, plural) {
+    const el = $('v-' + id), s = String(valor).padStart(cifras, '0');
+    while (el.children.length < s.length) el.insertAdjacentHTML('afterbegin', '<span class="digito"></span>');
+    while (el.children.length > s.length) el.firstElementChild.remove();
+    [...s].forEach((ch, i) => {
+      const d = el.children[i];
+      if (d.textContent !== ch) {
+        const primera = d.textContent === '';
+        d.textContent = ch;
+        if (!primera) { d.classList.remove('cambia'); void d.offsetWidth; d.classList.add('cambia'); }
+      }
+    });
+    $('l-' + id).textContent = valor === 1 ? singular : plural;
+  }
+
+  function actualizar() {
+    const ya = ahora();
+    const edad = $('edadTexto');
+    let nuevo = ya < CUMPLE_20 ? 'antes' : ya < FIN_CUMPLE ? 'hoy' : 'despues';
+
+    if (nuevo === 'antes') {
+      if (modo !== 'antes') montar([['d'], ['h'], ['m'], ['s']]);
+      const r = CUMPLE_20 - ya;
+      const d = Math.floor(r / DIA), h = Math.floor(r % DIA / 3600000), m = Math.floor(r % 3600000 / 60000), s = Math.floor(r % 60000 / 1000);
+      poner('d', d, 3, 'Día', 'Días'); poner('h', h, 2, 'Hora', 'Horas');
+      poner('m', m, 2, 'Minuto', 'Minutos'); poner('s', s, 2, 'Segundo', 'Segundos');
+      edad.innerHTML = d > 1 ? `Quedan <b>${d}</b> atardeceres para los veinte`
+        : d === 1 ? 'Queda <b>un</b> atardecer para los veinte'
+        : 'Esta noche, a las doce, <b>cumples veinte</b>';
+    } else if (nuevo === 'hoy') {
+      if (modo !== 'hoy') {
+        cuenta.classList.add('fiesta');
+        cuenta.innerHTML = '<div class="cuenta-bloque"><div class="cuenta-valor">Hoy es tu día</div><div class="cuenta-label">27 de mayo de 2027</div></div>';
+        edad.innerHTML = 'Feliz cumpleaños, Iván. Ya tienes <b>veinte</b>.';
+        E.minimoNoche = .92;
+        if (modo === 'antes' && window.Fuegos) { Fuegos.final(); setTimeout(Fuegos.final, 4200); } // ha sonado la medianoche con la página abierta
+      }
+    } else {
+      if (modo !== 'despues') montar([['a'], ['d']]);
+      poner('a', 20, 2, 'Año', 'Años');
+      poner('d', Math.floor((ya - CUMPLE_20) / DIA), 1, 'Día', 'Días');
+      edad.innerHTML = 'Ya tienes <b>veinte</b>. Y esto solo acaba de empezar.';
+    }
+    modo = nuevo;
+
+    // el año diecinueve
+    const pct = clamp((ya - CUMPLE_19) / (CUMPLE_20 - CUMPLE_19)) * 100;
+    $('porcentaje').innerHTML = (pct >= 100 ? '100' : pct.toLocaleString('es-ES', { minimumFractionDigits: 4, maximumFractionDigits: 4 })) + '<small>%</small>';
+    $('barra').style.width = pct + '%';
+
+    // lo vivido
+    const vivido = ya - NACIMIENTO, dias = Math.floor(vivido / DIA);
+    $('nDias').textContent = miles(dias);
+    $('nAtardeceres').textContent = miles(dias + 1);
+    $('nLatidos').textContent = miles(Math.floor(vivido / 1000 * 80 / 60)); // ~80 latidos por minuto de media
+  }
+  actualizar();
+  setInterval(actualizar, 250);
+
+  /* ---------- carta al futuro ---------- */
+  const CLAVE = 'carta_ivan_20', BORRADOR = 'carta_ivan_20_borrador';
+  const guardar = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) { } };
+  const leer = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+  const area = $('cartaTexto');
+
+  function crecer() { area.style.height = 'auto'; area.style.height = Math.max(200, area.scrollHeight + 2) + 'px'; }
+  let pausa = null;
+  area.addEventListener('input', () => {
+    crecer();
+    clearTimeout(pausa);
+    pausa = setTimeout(() => {
+      guardar(BORRADOR, area.value);
+      const g = $('guardado'); g.classList.add('si');
+      setTimeout(() => g.classList.remove('si'), 1600);
+    }, 700);
+  });
+
+  function pintarCarta() {
+    let carta = null;
+    try { carta = JSON.parse(leer(CLAVE)); } catch (e) { }
+    $('cartaEscribir').classList.toggle('oculto', !!carta);
+    $('cartaSellada').classList.toggle('oculto', !carta);
+    $('confirmar').classList.add('oculto');
+    $('accionesCarta').classList.remove('oculto');
+    if (!carta) { area.value = leer(BORRADOR) || ''; crecer(); return; }
+    const sellada = new Date(carta.fecha).toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' });
+    if (ahora() >= CUMPLE_20) {
+      $('cartaEstado').textContent = `Ha llegado el día. El Iván de diecinueve te escribió esto el ${sellada}.`;
+      $('btnLeer').classList.remove('oculto');
+      $('btnReescribir').classList.add('oculto');
+    } else {
+      const dias = Math.ceil((CUMPLE_20 - ahora()) / DIA);
+      $('cartaEstado').textContent = `Sellada el ${sellada}. Se abrirá el 27 de mayo de 2027, dentro de ${dias} ${dias === 1 ? 'día' : 'días'}.`;
+      $('btnLeer').classList.add('oculto');
+      $('btnReescribir').classList.remove('oculto');
+    }
+  }
+
+  $('btnSellar').addEventListener('click', () => {
+    const texto = area.value.trim();
+    if (!texto) { area.placeholder = 'Aunque sea una frase. Él la leerá.'; area.focus(); return; }
+    guardar(CLAVE, JSON.stringify({ texto, fecha: ahora().toISOString() }));
+    guardar(BORRADOR, null);
+    area.value = '';
+    pintarCarta();
+    const sobre = $('sobre');
+    sobre.classList.remove('sellando'); void sobre.offsetWidth; sobre.classList.add('sellando');
+    if (window.Fuegos) Fuegos.celebrar();
+  });
+
+  $('btnReescribir').addEventListener('click', () => {
+    $('accionesCarta').classList.add('oculto');
+    $('confirmar').classList.remove('oculto');
+    $('btnNoRomper').focus();
+  });
+  $('btnNoRomper').addEventListener('click', pintarCarta);
+  $('btnSiRomper').addEventListener('click', () => {
+    let carta = null;
+    try { carta = JSON.parse(leer(CLAVE)); } catch (e) { }
+    if (carta) guardar(BORRADOR, carta.texto);
+    guardar(CLAVE, null);
+    pintarCarta();
+    area.focus();
+  });
+  $('btnLeer').addEventListener('click', () => {
+    let carta = null;
+    try { carta = JSON.parse(leer(CLAVE)); } catch (e) { }
+    if (!carta) return;
+    const el = $('cartaLeida');
+    el.textContent = carta.texto;
+    el.classList.remove('oculto');
+    $('btnLeer').classList.add('oculto');
+    if (window.Fuegos) Fuegos.final();
+  });
+  pintarCarta();
+})();
   </script>
 </body>
 
