@@ -55,6 +55,19 @@
       display: block;
     }
 
+    #escena3d {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 0;
+      display: none;
+    }
+
+    /* con WebGL2 el revelado (grano, viñeta) lo hace la propia escena */
+    .modo3d #escena3d { display: block; }
+    .modo3d #escena, .modo3d .grano, .modo3d .vineta { display: none; }
+
     /* grano de película y viñeta: lo que hace que no parezca "digital" */
     .grano, .vineta {
       position: fixed;
@@ -229,6 +242,20 @@
     }
 
     #historia.activa { opacity: 1; pointer-events: auto; }
+
+    /* bandas de cine: entran despacio mientras se cuentan las frases */
+    #historia::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      pointer-events: none;
+      background:
+        linear-gradient(rgba(3, 2, 10, .94), rgba(3, 2, 10, .94)) top / 100% 0 no-repeat,
+        linear-gradient(rgba(3, 2, 10, .94), rgba(3, 2, 10, .94)) bottom / 100% 0 no-repeat;
+      transition: background-size 2.4s var(--suave);
+    }
+    #historia.activa::after { background-size: 100% 7vh, 100% 7vh; }
 
     #frase {
       position: relative;
@@ -774,6 +801,7 @@
 <body class="bloqueado">
 
   <canvas id="escena" aria-hidden="true"></canvas>
+  <canvas id="escena3d" aria-hidden="true"></canvas>
   <div class="grano" id="grano" aria-hidden="true"></div>
   <div class="vineta" aria-hidden="true"></div>
 
@@ -1005,14 +1033,14 @@ function hornearCapa(o) {
 }
 
 const campana = (p, pot = 1.4) => Math.pow(Math.sin(Math.PI * clamp(p)), pot);
-E.nubes = [
+E.prepararNubes = () => { E.nubes = [
   // altas y deshilachadas (cirros)
   hornearCapa({ w: 640, h: 160, per: 6, semilla: 7, estirar: 3.4, umbral: .5, blando: .2, oct: 5, perfil: p => campana(p, 1.6), y0: .08, y1: .42, vel: 2.2, para: 3 }),
   // medias, más cuerpo
   hornearCapa({ w: 640, h: 160, per: 5, semilla: 21, estirar: 2.3, umbral: .54, blando: .14, oct: 5, perfil: p => campana(p, 1.2), y0: .3, y1: .64, vel: 4.5, para: 6 }),
   // franjas bajas que cruzan por delante del sol
   hornearCapa({ w: 640, h: 64, per: 7, semilla: 3, estirar: 7, umbral: .52, blando: .12, oct: 4, perfil: p => campana(p, 2), y0: .8, y1: .965, vel: 7, para: 9 })
-];
+]; };
 
 /* ---------- grano de película ---------- */
 (function grano() {
@@ -1032,8 +1060,10 @@ E.nubes = [
 function medir() {
   E.dpr = Math.min(window.devicePixelRatio || 1, 1.75);
   E.W = innerWidth; E.H = innerHeight;
-  lienzo.width = Math.round(E.W * E.dpr);
-  lienzo.height = Math.round(E.H * E.dpr);
+  if (!E.modo3d) { // el lienzo 2D solo ocupa memoria si de verdad se usa
+    lienzo.width = Math.round(E.W * E.dpr);
+    lienzo.height = Math.round(E.H * E.dpr);
+  }
   E.horizonte = Math.round(E.H * .7);
   E.escala = clamp(Math.min(E.W, E.H) / 900, .62, 1.6);
   if (E.alMedir) E.alMedir();
@@ -1237,7 +1267,6 @@ function dibujarLuna(sol) {
 }
 
 /* ---------- nubes ---------- */
-E.nubes.forEach((n, i) => { n.fase = i * 377; n.persiste = [.14, .06, -.06][i]; });
 
 function dibujarNubes(capa) {
   const d = E.dia;
@@ -1617,11 +1646,7 @@ function dibujarPalmeras(c) {
   }
 }
 
-/* ---------- el bucle ---------- */
-E.alMedir = () => { crearEstrellas(); crearCiudad(); crearPalmeras(); crearBrillos(); };
-E.alMedir();
-E.estado = { c: E.paleta(0), sol: datosSol() };
-
+/* ---------- el bucle del motor de respaldo (solo si no hay WebGL2) ---------- */
 let ultimo = performance.now();
 function fotograma(ahora) {
   const dt = Math.min(.05, Math.max(0, (ahora - ultimo) / 1000));
@@ -1646,16 +1671,27 @@ function fotograma(ahora) {
   // el sol se adivina a través de las nubes finas, como a través de un velo
   ctx.globalAlpha = .62; dibujarSol(sol); ctx.globalAlpha = 1;
   dibujarResplandor(sol, 1);
-  if (window.Fuegos) Fuegos.cielo(dt);
+  if (window.Fuegos) { Fuegos.paso(dt); Fuegos.pintar2D(); }
   dibujarCiudad(c);
   dibujarMar(c, sol);
-  if (window.Fuegos) Fuegos.agua();
+  if (window.Fuegos) Fuegos.agua2D();
   dibujarBarco(c);
   dibujarPajaros(dt);
   dibujarPalmeras(c);
   requestAnimationFrame(fotograma);
 }
-requestAnimationFrame(fotograma);
+
+E.iniciar2D = () => {
+  E.modo3d = false;
+  document.documentElement.classList.remove('modo3d');
+  E.prepararNubes();
+  E.nubes.forEach((n, i) => { n.fase = i * 377; n.persiste = [.14, .06, -.06][i]; });
+  E.alMedir = () => { crearEstrellas(); crearCiudad(); crearPalmeras(); crearBrillos(); };
+  medir();
+  E.estado = { c: E.paleta(0), sol: datosSol() };
+  ultimo = performance.now();
+  requestAnimationFrame(fotograma);
+};
   </script>
 
   <!-- 3 · Fuegos artificiales y sonido ambiente -->
@@ -1663,9 +1699,12 @@ requestAnimationFrame(fotograma);
 (function () {
   'use strict';
 
-  /* ---------- sonido: estruendo lejano (que llega tarde, como en la vida real) y el mar ---------- */
+  /* =====================================================================
+     SONIDO: el mar (que en 3D respira al ritmo de las olas que ves),
+     y el estruendo de los fuegos, que llega tarde, como en la vida real.
+     ===================================================================== */
   const Sonido = {
-    ac: null, maestro: null, ruido: null, encendido: true,
+    ac: null, maestro: null, ruido: null, encendido: true, olaG: null, olaLP: null,
     iniciar() {
       if (this.ac) return;
       const AC = window.AudioContext || window.webkitAudioContext;
@@ -1674,26 +1713,34 @@ requestAnimationFrame(fotograma);
       this.maestro = this.ac.createGain();
       this.maestro.gain.value = .9;
       this.maestro.connect(this.ac.destination);
-      // ruido blanco reutilizable
       const n = this.ac.sampleRate * 2, b = this.ac.createBuffer(1, n, this.ac.sampleRate), d = b.getChannelData(0);
       for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
       this.ruido = b;
       this.oleaje();
     },
     oleaje() {
-      // ruido marrón muy filtrado: olas rompiendo a lo lejos
-      const ac = this.ac, n = ac.sampleRate * 6, b = ac.createBuffer(1, n, ac.sampleRate), d = b.getChannelData(0);
-      let ultimo = 0;
-      for (let i = 0; i < n; i++) { ultimo = (ultimo + .02 * (Math.random() * 2 - 1)) / 1.02; d[i] = ultimo * 3.2; }
+      const ac = this.ac, n = ac.sampleRate * 6, b = ac.createBuffer(2, n, ac.sampleRate);
+      for (let c = 0; c < 2; c++) { // estéreo: cada oído oye un mar ligeramente distinto
+        const d = b.getChannelData(c);
+        let u = 0;
+        for (let i = 0; i < n; i++) { u = (u + .02 * (Math.random() * 2 - 1)) / 1.02; d[i] = u * 3.2; }
+      }
       const src = ac.createBufferSource(); src.buffer = b; src.loop = true;
-      const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 520;
-      const g = ac.createGain(); g.gain.value = 0;
-      g.gain.setTargetAtTime(.05, ac.currentTime + 1, 4);
+      this.olaLP = ac.createBiquadFilter(); this.olaLP.type = 'lowpass'; this.olaLP.frequency.value = 520;
+      this.olaG = ac.createGain(); this.olaG.gain.value = 0;
+      this.olaG.gain.setTargetAtTime(.045, ac.currentTime + 1, 4);
       const lfo = ac.createOscillator(), lfoG = ac.createGain();
-      lfo.frequency.value = .085; lfoG.gain.value = .03;
-      lfo.connect(lfoG); lfoG.connect(g.gain);
-      src.connect(lp); lp.connect(g); g.connect(this.maestro);
+      lfo.frequency.value = .085; lfoG.gain.value = .012;
+      lfo.connect(lfoG); lfoG.connect(this.olaG.gain);
+      src.connect(this.olaLP); this.olaLP.connect(this.olaG); this.olaG.connect(this.maestro);
       src.start(); lfo.start();
+    },
+    // nivel 0..1: cuánto rompe la ola ahora mismo (lo calcula la escena 3D)
+    marea(nivel) {
+      if (!this.ac || !this.olaG) return;
+      const t = this.ac.currentTime;
+      this.olaG.gain.setTargetAtTime(.03 + nivel * .085, t, .12);
+      this.olaLP.frequency.setTargetAtTime(380 + nivel * 1300, t, .15);
     },
     estruendo(retraso, fuerza) {
       if (!this.ac || !this.encendido) return;
@@ -1729,7 +1776,11 @@ requestAnimationFrame(fotograma);
     }
   };
 
-  /* ---------- fuegos ---------- */
+  /* =====================================================================
+     FUEGOS: la simulación va aparte del dibujo, así la usan igual
+     el motor 3D (WebGL2) y el de respaldo (lienzo 2D).
+     Todo se mide en píxeles de pantalla.
+     ===================================================================== */
   const PALETA = ['#ff6fa8', '#ffb35c', '#ffe29a', '#7fe3d6', '#b88cff', '#ff5c6c', '#fff4e8', '#ff8a5c'].map(hex);
   const ORO = hex('#ffc274'), BLANCO = [255, 250, 240];
   const elegir = l => l[Math.floor(Math.random() * l.length)];
@@ -1738,20 +1789,6 @@ requestAnimationFrame(fotograma);
     let r = Math.random();
     for (const [t, p] of TIPOS) { if ((r -= p) <= 0) return t; }
     return 'peonia';
-  }
-
-  const sprites = new Map();
-  function sprite(c) {
-    const clave = c.join();
-    let s = sprites.get(clave);
-    if (s) return s;
-    s = document.createElement('canvas'); s.width = s.height = 32;
-    const g = s.getContext('2d'), r = g.createRadialGradient(16, 16, 0, 16, 16, 16);
-    r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(.18, rgba(c, .95));
-    r.addColorStop(.45, rgba(c, .22)); r.addColorStop(1, rgba(c, 0));
-    g.fillStyle = r; g.fillRect(0, 0, 32, 32);
-    sprites.set(clave, s);
-    return s;
   }
 
   let cohetes = [], chispas = [], humos = [], destellos = [], explosiones = [];
@@ -1766,23 +1803,23 @@ requestAnimationFrame(fotograma);
     const g = 150 * kk;
     cohetes.push({
       x, y: E.horizonte, vx: (Math.random() - .5) * 16 * kk,
-      vy: -Math.sqrt(2 * g * (E.horizonte - cima)), g,
-      tipo: o.tipo || tipoAlAzar(), color: o.color, edad: 0
+      vy: -Math.sqrt(2 * g * Math.max(10, E.horizonte - cima)), g,
+      tipo: o.tipo || tipoAlAzar(), color: o.color, edad: 0, brillo: 1
     });
   }
 
   function chispa(x, y, vx, vy, o) {
-    chispas.push(Object.assign({ x, y, px: x, py: y, vx, vy, vida: 1, edad: 0, decae: .5, arrastre: 1.4, g: 55 * k(), color: BLANCO, cola: .05, tam: 1.6 }, o));
+    chispas.push(Object.assign({ x, y, vx, vy, vida: 1, edad: 0, decae: .5, arrastre: 1.4, g: 55 * k(), color: BLANCO, cola: .05, tam: 1.6, a: 1, col: BLANCO }, o));
   }
 
-  function esfera() { // dirección al azar en 3D proyectada: así se ven de verdad las palmeras de fuego
+  function esfera() { // dirección al azar en 3D proyectada: así se ven de verdad
     const z = Math.random() * 2 - 1, a = Math.random() * 6.283, r = Math.sqrt(1 - z * z);
     return [Math.cos(a) * r, Math.sin(a) * r];
   }
 
   function explotar(c) {
     const kk = k(), col = c.color || elegir(PALETA), col2 = elegir(PALETA), x = c.x, y = c.y;
-    const v = (135 + Math.random() * 40) * kk * (E.H / E.horizonte > 1.6 ? .9 : 1);
+    const v = (135 + Math.random() * 40) * kk;
     switch (c.tipo) {
       case 'doble':
         for (let i = 0; i < 95; i++) { const [dx, dy] = esfera(); chispa(x, y, dx * v, dy * v, { color: col, decae: 1 / (1.7 + Math.random() * .6), centellea: Math.random() < .3 }); }
@@ -1817,17 +1854,17 @@ requestAnimationFrame(fotograma);
     }
     const luz = c.tipo === 'sauce' || c.tipo === 'palmera' ? ORO : col;
     destellos.push({ x, y, color: luz, vida: 1 });
-    explosiones.push({ x, color: luz, energia: 1 });
+    explosiones.push({ x, y, color: luz, energia: 1 });
     humos.push({ x, y, r: 24 * kk, vida: 1 });
-    // el sonido viaja más despacio que la luz
-    Sonido.estruendo(.55 + Math.random() * .9, .6 + Math.random() * .4);
+    Sonido.estruendo(.55 + Math.random() * .9, .6 + Math.random() * .4); // la luz llega antes que el sonido
     if (chispas.length > 2600) chispas.splice(0, chispas.length - 2600);
   }
 
-  function cielo(dt) {
+  // ---------- simulación: un paso de tiempo ----------
+  let flash = 0;
+  function paso(dt) {
     if (E.reducido) return;
     const kk = k();
-    // programación: casi nada con luz, más a medida que anochece; el día del cumple, fiesta
     if (activo) {
       reloj -= dt;
       if (reloj <= 0) {
@@ -1837,92 +1874,100 @@ requestAnimationFrame(fotograma);
         else { if (noche > .7 && Math.random() < .3) setTimeout(() => lanzar(), 260); reloj = lerp(10, 2.3, noche) * (.6 + Math.random() * .8); }
       }
     }
-    if (!cohetes.length && !chispas.length && !humos.length && !destellos.length) return;
-
     const viento = 7 * kk;
-    let flash = 0;
-    // destellos: iluminan el aire y el humo
-    ctx.globalCompositeOperation = 'screen';
-    destellos = destellos.filter(d => {
-      d.vida -= dt * 2.4;
-      if (d.vida <= 0) return false;
-      const a = d.vida * d.vida;
-      flash += a;
-      const R = 190 * kk;
-      const g = ctx.createRadialGradient(d.x, d.y, 0, d.x, d.y, R);
-      g.addColorStop(0, rgba(mezcla(d.color, BLANCO, .5), .38 * a)); g.addColorStop(1, rgba(d.color, 0));
-      ctx.fillStyle = g; ctx.fillRect(d.x - R, d.y - R, R * 2, R * 2);
-      ctx.fillStyle = rgba(d.color, .045 * a);
-      ctx.fillRect(0, 0, E.W, E.horizonte);
-      return true;
-    });
-    // humo
-    ctx.globalCompositeOperation = 'source-over';
+    flash = 0;
+    destellos = destellos.filter(d => (d.vida -= dt * 2.4) > 0 && (flash += d.vida * d.vida, true));
     humos = humos.filter(h => {
       h.vida -= dt / 9; h.r += dt * 9 * kk; h.x += viento * dt * .8; h.y -= dt * 1.5 * kk;
-      if (h.vida <= 0) return false;
-      const a = h.vida * (.035 + .2 * Math.min(1, flash));
-      const g = ctx.createRadialGradient(h.x, h.y, 0, h.x, h.y, h.r * 2.2);
-      g.addColorStop(0, `rgba(150,128,168,${a})`); g.addColorStop(1, 'rgba(150,128,168,0)');
-      ctx.fillStyle = g; ctx.fillRect(h.x - h.r * 2.2, h.y - h.r * 2.2, h.r * 4.4, h.r * 4.4);
-      return true;
+      return h.vida > 0;
     });
-
-    ctx.globalCompositeOperation = 'lighter';
-    ctx.lineCap = 'round';
-    // cohetes subiendo con su estela temblorosa
     cohetes = cohetes.filter(c => {
       c.edad += dt;
       c.vy += c.g * dt;
       c.x += (c.vx + Math.sin(c.edad * 23) * 6 * kk) * dt;
       c.y += c.vy * dt;
+      c.brillo = .7 + Math.random() * .3;
       for (let i = 0; i < 2; i++) chispa(c.x, c.y, (Math.random() - .5) * 18 * kk, (Math.random() * 25 + 5) * kk, { color: ORO, decae: 1 / (.35 + Math.random() * .4), arrastre: 3, g: 30 * kk, tam: .9, cola: .02 });
-      const brillo = .7 + Math.random() * .3;
-      ctx.globalAlpha = brillo;
-      const s = sprite(ORO), r = 5 * kk;
-      ctx.drawImage(s, c.x - r, c.y - r, r * 2, r * 2);
       if (c.vy >= -14 * kk) { explotar(c); return false; }
       return true;
     });
-    // chispas
     const nuevas = [];
     chispas = chispas.filter(p => {
-      p.px = p.x; p.py = p.y;
       const fr = Math.exp(-p.arrastre * dt);
       p.vx *= fr; p.vy = p.vy * fr + p.g * dt;
       p.x += (p.vx + viento) * dt; p.y += p.vy * dt;
       p.vida -= p.decae * dt; p.edad += dt;
       if (p.vida <= 0) return false;
-      let a = Math.pow(p.vida, 1.3);
-      if (p.centellea && p.vida < .4) a *= Math.random() < .5 ? 1 : .15;
-      const col = p.edad < .12 ? mezcla(BLANCO, p.color, p.edad / .12) : p.color;
+      p.a = Math.pow(p.vida, 1.3);
+      if (p.centellea && p.vida < .4) p.a *= Math.random() < .5 ? 1 : .15;
+      p.col = p.edad < .12 ? mezcla(BLANCO, p.color, p.edad / .12) : p.color; // nace al rojo blanco
+      if (p.cometa && Math.random() < .9) nuevas.push([p.x, p.y, (Math.random() - .5) * 10 * kk, (Math.random() - .5) * 10 * kk, { color: ORO, decae: 1 / (.7 + Math.random() * .5), arrastre: 3, g: 35 * kk, tam: 1, cola: .02, vida: p.vida }]);
+      if (p.crepita && p.vida < .5 && Math.random() < dt * 4) nuevas.push([p.x, p.y, 0, 0, { color: BLANCO, decae: 14, arrastre: 0, g: 0, tam: 2.2, cola: 0 }]);
+      return true;
+    });
+    for (const n of nuevas) chispa(...n);
+    explosiones = explosiones.filter(x => (x.energia -= dt / 2.4) > 0);
+  }
+
+  // ---------- dibujo del motor de respaldo (lienzo 2D) ----------
+  const sprites = new Map();
+  function sprite(c) {
+    const clave = c.join();
+    let s = sprites.get(clave);
+    if (s) return s;
+    s = document.createElement('canvas'); s.width = s.height = 32;
+    const g = s.getContext('2d'), r = g.createRadialGradient(16, 16, 0, 16, 16, 16);
+    r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(.18, rgba(c, .95));
+    r.addColorStop(.45, rgba(c, .22)); r.addColorStop(1, rgba(c, 0));
+    g.fillStyle = r; g.fillRect(0, 0, 32, 32);
+    sprites.set(clave, s);
+    return s;
+  }
+
+  function pintar2D() {
+    if (E.reducido) return;
+    const kk = k(), viento = 7 * kk;
+    ctx.globalCompositeOperation = 'screen';
+    for (const d of destellos) {
+      const a = d.vida * d.vida, R = 190 * kk;
+      const g = ctx.createRadialGradient(d.x, d.y, 0, d.x, d.y, R);
+      g.addColorStop(0, rgba(mezcla(d.color, BLANCO, .5), .38 * a)); g.addColorStop(1, rgba(d.color, 0));
+      ctx.fillStyle = g; ctx.fillRect(d.x - R, d.y - R, R * 2, R * 2);
+      ctx.fillStyle = rgba(d.color, .045 * a);
+      ctx.fillRect(0, 0, E.W, E.horizonte);
+    }
+    ctx.globalCompositeOperation = 'source-over';
+    for (const h of humos) {
+      const a = h.vida * (.035 + .2 * Math.min(1, flash));
+      const g = ctx.createRadialGradient(h.x, h.y, 0, h.x, h.y, h.r * 2.2);
+      g.addColorStop(0, `rgba(150,128,168,${a})`); g.addColorStop(1, 'rgba(150,128,168,0)');
+      ctx.fillStyle = g; ctx.fillRect(h.x - h.r * 2.2, h.y - h.r * 2.2, h.r * 4.4, h.r * 4.4);
+    }
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.lineCap = 'round';
+    for (const c of cohetes) {
+      const r = 5 * kk;
+      ctx.globalAlpha = c.brillo;
+      ctx.drawImage(sprite(ORO), c.x - r, c.y - r, r * 2, r * 2);
+    }
+    for (const p of chispas) {
       ctx.globalAlpha = 1;
-      ctx.strokeStyle = rgba(col, a * .75);
+      ctx.strokeStyle = rgba(p.col, p.a * .75);
       ctx.lineWidth = p.tam * kk;
       ctx.beginPath();
       ctx.moveTo(p.x - p.vx * p.cola - viento * p.cola, p.y - p.vy * p.cola);
       ctx.lineTo(p.x, p.y);
       ctx.stroke();
       const r = p.tam * 2.6 * kk;
-      ctx.globalAlpha = a * .8;
+      ctx.globalAlpha = p.a * .8;
       ctx.drawImage(sprite(p.color), p.x - r, p.y - r, r * 2, r * 2);
-      if (p.cometa && Math.random() < .9) nuevas.push([p.x, p.y, (Math.random() - .5) * 10 * kk, (Math.random() - .5) * 10 * kk, { color: ORO, decae: 1 / (.7 + Math.random() * .5), arrastre: 3, g: 35 * kk, tam: 1, cola: .02, vida: p.vida }]);
-      if (p.crepita && p.vida < .5 && Math.random() < dt * 4) nuevas.push([p.x, p.y, 0, 0, { color: BLANCO, decae: 14, arrastre: 0, g: 0, tam: 2.2, cola: 0 }]);
-      return true;
-    });
-    for (const n of nuevas) chispa(...n);
+    }
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = 'source-over';
-    explosiones = explosiones.filter(x => (x.energia -= dt / 2.4) > 0);
   }
 
-  // sus reflejos en el mar: columnas de color que tiemblan
-  function agua() {
-    for (const x of explosiones) {
-      E.caminoDeLuz(x.x, 3 * E.escala, 46 * E.escala, x.energia * x.energia * .7, x.color, x.color, .6, .6);
-    }
-    let flash = 0;
-    for (const d of destellos) flash += d.vida * d.vida;
+  function agua2D() {
+    for (const x of explosiones) E.caminoDeLuz(x.x, 3 * E.escala, 46 * E.escala, x.energia * x.energia * .7, x.color, x.color, .6, .6);
     if (flash > 0) {
       ctx.globalCompositeOperation = 'screen';
       const g = ctx.createLinearGradient(0, E.horizonte, 0, E.H);
@@ -1932,18 +1977,1690 @@ requestAnimationFrame(fotograma);
     }
   }
 
-  // un final de verdad: muchos a la vez, de abajo arriba
+  // un final de verdad: muchos a la vez
   function final() {
     const tipos = ['palmera', 'doble', 'sauce', 'brillo', 'peonia', 'anillo', 'palmera', 'sauce', 'doble', 'brillo', 'palmera'];
     tipos.forEach((tipo, i) => setTimeout(() => lanzar({ tipo, x: E.W * (.18 + (i % 5) * .16 + Math.random() * .05) }), i * 420 + Math.random() * 200));
   }
 
   window.Fuegos = {
-    cielo, agua, lanzar, final, Sonido,
+    paso, pintar2D, agua2D, lanzar, final, Sonido,
+    datos: () => ({ cohetes, chispas, humos, destellos, explosiones, flash }),
     activar() { activo = true; },
     celebrar() { lanzar({ tipo: 'palmera', x: E.W * .5, y: E.horizonte * .3 }); }
   };
 })();
+  </script>
+
+  <!-- 5 · Motor WebGL2: contexto, texturas, cámara, resolución dinámica -->
+  <script>
+(function () {
+  'use strict';
+  /* =====================================================================
+     NÚCLEO DEL MOTOR 3D. Sin librerías: WebGL2 a mano.
+     ===================================================================== */
+  const G = E.g = {};
+  const RAD = Math.PI / 180;
+  G.RAD = RAD;
+
+  // vectores 3D pequeños
+  const v3 = {
+    suma: (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]],
+    esc: (a, s) => [a[0] * s, a[1] * s, a[2] * s],
+    punto: (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2],
+    cruz: (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]],
+    norm: a => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; }
+  };
+  G.v3 = v3;
+
+  G.iniciarContexto = function () {
+    const c = document.getElementById('escena3d');
+    const gl = c.getContext('webgl2', { antialias: false, alpha: false, depth: false, stencil: false, premultipliedAlpha: false, powerPreference: 'high-performance' });
+    if (!gl || !gl.getExtension('EXT_color_buffer_float')) return false;
+    gl.getExtension('OES_texture_float_linear');
+    G.aniso = gl.getExtension('EXT_texture_filter_anisotropic');
+    G.gl = gl; G.lienzo = c;
+    G.vacio = gl.createVertexArray();
+    G.muestras = Math.max(1, Math.min(4, gl.getParameter(gl.MAX_SAMPLES) || 1));
+    return true;
+  };
+
+  /* ---------- shaders: compilar con mensajes que sirvan de algo ---------- */
+  G.VS_PANTALLA = `#version 300 es
+out vec2 vUv;
+void main() {
+  vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2));
+  vUv = p;
+  gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0);
+}`;
+
+  function compilar(tipo, fuente, nombre) {
+    const gl = G.gl, s = gl.createShader(tipo);
+    gl.shaderSource(s, fuente);
+    gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
+      const log = gl.getShaderInfoLog(s) || '';
+      const lineas = fuente.split('\n');
+      const contexto = [...log.matchAll(/0:(\d+)/g)].map(m => +m[1]).slice(0, 4).map(n =>
+        lineas.slice(Math.max(0, n - 3), n + 2).map((l, i) => (Math.max(1, n - 2) + i) + '| ' + l).join('\n')).join('\n---\n');
+      console.error(`Shader «${nombre}» no compila:\n${log}\n${contexto}`);
+      throw new Error('shader ' + nombre);
+    }
+    return s;
+  }
+
+  G.programa = function (nombre, fs, vs = G.VS_PANTALLA) {
+    const gl = G.gl, p = gl.createProgram();
+    gl.attachShader(p, compilar(gl.VERTEX_SHADER, vs, nombre + ' · vértices'));
+    gl.attachShader(p, compilar(gl.FRAGMENT_SHADER, fs, nombre));
+    gl.linkProgram(p);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {
+      console.error(`Programa «${nombre}» no enlaza:`, gl.getProgramInfoLog(p));
+      throw new Error('programa ' + nombre);
+    }
+    const u = {};
+    const n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
+    for (let i = 0; i < n; i++) {
+      const info = gl.getActiveUniform(p, i);
+      u[info.name.replace(/\[0\]$/, '')] = { loc: gl.getUniformLocation(p, info.name), tipo: info.type, tam: info.size };
+    }
+    return { p, u, nombre };
+  };
+
+  // activa un programa y le pasa sus uniformes (las texturas toman unidades en orden)
+  G.usar = function (prog, valores) {
+    const gl = G.gl;
+    gl.useProgram(prog.p);
+    let unidad = 0;
+    for (const nombre in valores) {
+      const u = prog.u[nombre];
+      if (!u) continue; // el compilador lo ha quitado por no usarse
+      const v = valores[nombre];
+      switch (u.tipo) {
+        case gl.FLOAT: u.tam > 1 ? gl.uniform1fv(u.loc, v) : gl.uniform1f(u.loc, v); break;
+        case gl.FLOAT_VEC2: gl.uniform2fv(u.loc, v); break;
+        case gl.FLOAT_VEC3: gl.uniform3fv(u.loc, v); break;
+        case gl.FLOAT_VEC4: gl.uniform4fv(u.loc, v); break;
+        case gl.INT: case gl.BOOL: gl.uniform1i(u.loc, v); break;
+        case gl.FLOAT_MAT3: gl.uniformMatrix3fv(u.loc, false, v); break;
+        case gl.SAMPLER_2D:
+          gl.activeTexture(gl.TEXTURE0 + unidad);
+          gl.bindTexture(gl.TEXTURE_2D, v.tex || v);
+          gl.uniform1i(u.loc, unidad++);
+          break;
+      }
+    }
+  };
+
+  /* ---------- superficies donde pintar ---------- */
+  G.objetivo = function (w, h, o = {}) {
+    const t = { w: 0, h: 0, o, tex: G.gl.createTexture(), fb: G.gl.createFramebuffer() };
+    G.redimensionar(t, w, h);
+    return t;
+  };
+
+  G.redimensionar = function (t, w, h) {
+    const gl = G.gl;
+    w = Math.max(1, Math.round(w)); h = Math.max(1, Math.round(h));
+    if (t.w === w && t.h === h) return;
+    t.w = w; t.h = h;
+    const f = t.o.formato === 'rgba8' ? [gl.RGBA8, gl.UNSIGNED_BYTE] : [gl.RGBA16F, gl.HALF_FLOAT];
+    gl.bindTexture(gl.TEXTURE_2D, t.tex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, f[0], w, h, 0, gl.RGBA, f[1], null);
+    const filtro = t.o.cercano ? gl.NEAREST : gl.LINEAR;
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filtro);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filtro);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, t.fb);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t.tex, 0);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  };
+
+  // con multimuestreo: bordes limpios para las siluetas
+  G.objetivoMSAA = function (w, h) {
+    const gl = G.gl;
+    const t = { w: 0, h: 0, rb: gl.createRenderbuffer(), fb: gl.createFramebuffer(), resuelto: G.objetivo(w, h, { formato: 'rgba8' }) };
+    G.redimensionarMSAA(t, w, h);
+    return t;
+  };
+
+  G.redimensionarMSAA = function (t, w, h) {
+    const gl = G.gl;
+    w = Math.max(1, Math.round(w)); h = Math.max(1, Math.round(h));
+    if (t.w === w && t.h === h) return;
+    t.w = w; t.h = h;
+    gl.bindRenderbuffer(gl.RENDERBUFFER, t.rb);
+    gl.renderbufferStorageMultisample(gl.RENDERBUFFER, G.muestras, gl.RGBA8, w, h);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, t.fb);
+    gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, t.rb);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    G.redimensionar(t.resuelto, w, h);
+  };
+
+  G.resolver = function (t) {
+    const gl = G.gl;
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, t.fb);
+    gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, t.resuelto.fb);
+    gl.blitFramebuffer(0, 0, t.w, t.h, 0, 0, t.w, t.h, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null);
+    gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null);
+  };
+
+  G.dibujarEn = function (t) {
+    const gl = G.gl;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, t ? t.fb : null);
+    gl.viewport(0, 0, t ? t.w : G.lienzo.width, t ? t.h : G.lienzo.height);
+  };
+
+  G.pantalla = function () {
+    G.gl.bindVertexArray(G.vacio);
+    G.gl.drawArrays(G.gl.TRIANGLES, 0, 3);
+  };
+
+  G.texturaDatos = function (w, h, datos, o = {}) {
+    const gl = G.gl, tex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, datos);
+    const env = o.repetir ? gl.REPEAT : gl.CLAMP_TO_EDGE;
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, env);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, env);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    if (o.mip) {
+      gl.generateMipmap(gl.TEXTURE_2D);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    } else gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    if (o.mip && G.aniso) gl.texParameterf(gl.TEXTURE_2D, G.aniso.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(8, gl.getParameter(G.aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
+    return tex;
+  };
+
+  /* ---------- ruido que se repite sin costuras ---------- */
+  function perlin(N, P, semilla) {
+    const r = azar(semilla), g = new Float32Array(P * P * 2);
+    for (let i = 0; i < P * P; i++) { const a = r() * 6.2832; g[i * 2] = Math.cos(a); g[i * 2 + 1] = Math.sin(a); }
+    const out = new Float32Array(N * N), esc = P / N;
+    const fade = t => t * t * t * (t * (t * 6 - 15) + 10);
+    const pg = (ix, iy, dx, dy) => { const i = ((iy % P) * P + (ix % P)) * 2; return g[i] * dx + g[i + 1] * dy; };
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      const fx = x * esc, fy = y * esc, x0 = Math.floor(fx), y0 = Math.floor(fy), tx = fx - x0, ty = fy - y0;
+      const u = fade(tx), v = fade(ty);
+      const a = lerp(pg(x0, y0, tx, ty), pg(x0 + 1, y0, tx - 1, ty), u);
+      const b = lerp(pg(x0, y0 + 1, tx, ty - 1), pg(x0 + 1, y0 + 1, tx - 1, ty - 1), u);
+      out[y * N + x] = lerp(a, b, v) * .7071 + .5;
+    }
+    return out;
+  }
+
+  function worley(N, celdas, semilla) {
+    const r = azar(semilla), pts = [], tam = N / celdas, out = new Float32Array(N * N);
+    for (let j = 0; j < celdas; j++) for (let i = 0; i < celdas; i++) pts.push([(i + r()) * tam, (j + r()) * tam]);
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      const ci = Math.floor(x / tam), cj = Math.floor(y / tam);
+      let m = 1e9;
+      for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
+        const i = ci + di, j = cj + dj, ii = (i + celdas) % celdas, jj = (j + celdas) % celdas;
+        const p = pts[jj * celdas + ii];
+        const px = p[0] + (i < 0 ? -N : i >= celdas ? N : 0), py = p[1] + (j < 0 ? -N : j >= celdas ? N : 0);
+        m = Math.min(m, Math.hypot(x - px, y - py));
+      }
+      out[y * N + x] = 1 - clamp(m / tam);
+    }
+    return out;
+  }
+
+  G.crearTexturas = function () {
+    const N = 256, ruido = new Uint8Array(N * N * 4), agua = new Uint8Array(N * N * 4);
+    // R, G: ruido de gradiente · B: células (para el algodón de los cúmulos) · A: ruido blanco
+    const a = perlin(N, 16, 11), b = perlin(N, 16, 29), c = worley(N, 8, 5), blanco = azar(404);
+    for (let i = 0; i < N * N; i++) {
+      ruido[i * 4] = a[i] * 255; ruido[i * 4 + 1] = b[i] * 255; ruido[i * 4 + 2] = c[i] * 255; ruido[i * 4 + 3] = blanco() * 255;
+    }
+    G.texRuido = G.texturaDatos(N, N, ruido, { repetir: true, mip: true });
+    // relieve del agua: varias octavas, y de ahí sus pendientes
+    const h = new Float32Array(N * N), oct = [[4, 1], [8, .55], [16, .3], [32, .16], [64, .08]].map(([p, amp], i) => [perlin(N, p, 100 + i), amp]);
+    for (let i = 0; i < N * N; i++) { let s = 0; for (const [o, amp] of oct) s += (o[i] - .5) * amp; h[i] = s; }
+    let max = 1e-6;
+    const dx = new Float32Array(N * N), dy = new Float32Array(N * N);
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      const i = y * N + x;
+      dx[i] = h[y * N + (x + 1) % N] - h[y * N + (x + N - 1) % N];
+      dy[i] = h[((y + 1) % N) * N + x] - h[((y + N - 1) % N) * N + x];
+      max = Math.max(max, Math.abs(dx[i]), Math.abs(dy[i]));
+    }
+    for (let i = 0; i < N * N; i++) {
+      agua[i * 4] = (.5 + .5 * dx[i] / max) * 255;
+      agua[i * 4 + 1] = (.5 + .5 * dy[i] / max) * 255;
+      agua[i * 4 + 2] = clamp(h[i] + .5) * 255;
+      agua[i * 4 + 3] = 255;
+    }
+    G.texAgua = G.texturaDatos(N, N, agua, { repetir: true, mip: true });
+  };
+
+  /* ---------- cámara: sentado en la arena, mirando al oeste ---------- */
+  const CLAVES_SOL = [[0, 3], [.25, .2], [.33, -.7], [.5, -4], [.72, -8], [1, -14]];
+  G.elevacionSol = function (d) {
+    for (let i = 0; i < CLAVES_SOL.length - 1; i++) {
+      const [a, ea] = CLAVES_SOL[i], [b, eb] = CLAVES_SOL[i + 1];
+      if (d <= b) return lerp(ea, eb, clamp((d - a) / (b - a)));
+    }
+    return CLAVES_SOL[CLAVES_SOL.length - 1][1];
+  };
+
+  G.direccion = (elev, az) => {
+    const e = elev * RAD, a = az * RAD;
+    return [Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e)];
+  };
+
+  G.camara = function (t) {
+    const asp = E.W / E.H;
+    const fov = (asp < 1 ? lerp(68, 58, clamp(asp)) : lerp(52, 42, clamp((asp - 1) / .8))) * RAD;
+    const tanY = Math.tan(fov / 2), tanX = tanY * asp;
+    const vivo = E.reducido ? 0 : 1; // una cámara en mano respira un poco
+    const yaw = (E.raton.sx * 1.1 + (Math.sin(t * .21) * .1 + Math.sin(t * .53) * .035) * vivo) * RAD;
+    const pitch = Math.atan(.4 * tanY) + (-E.raton.sy * .45 + Math.sin(t * .17) * .07 * vivo) * RAD;
+    const f = [Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch)];
+    const r = v3.norm(v3.cruz(f, [0, 1, 0])), u = v3.cruz(r, f);
+    return { f, r, u, tanX, tanY, fov, asp, yaw, pitch };
+  };
+
+  G.aPantalla = function (cam, d) {
+    const z = v3.punto(d, cam.f);
+    if (z <= 1e-4) return null;
+    const x = v3.punto(d, cam.r) / z / cam.tanX, y = v3.punto(d, cam.u) / z / cam.tanY;
+    return [(x * .5 + .5) * E.W, (.5 - y * .5) * E.H];
+  };
+
+  G.desdePantalla = function (cam, px, py) {
+    const x = px / E.W * 2 - 1, y = 1 - py / E.H * 2;
+    return v3.norm(v3.suma(cam.f, v3.suma(v3.esc(cam.r, x * cam.tanX), v3.esc(cam.u, y * cam.tanY))));
+  };
+
+  /* ---------- resolución dinámica: si el equipo sufre, se baja un poco ---------- */
+  G.calidad = { escala: .85, acum: 0, n: 0, reloj: 0 };
+  G.vigilarRendimiento = function (dt) {
+    const q = G.calidad;
+    q.acum += dt; q.n++; q.reloj += dt;
+    if (q.reloj < 1.5) return false;
+    const media = q.acum / q.n, antes = q.escala;
+    q.acum = q.n = q.reloj = 0;
+    const capado = media > .031 && media < .036 && q.escala <= .7; // 30 fps clavados: es el modo ahorro, no la GPU
+    if (media > .026 && !capado) q.escala = Math.max(.5, q.escala - .1);
+    else if (media < .0185) q.escala = Math.min(1, q.escala + .05);
+    return q.escala !== antes;
+  };
+})();
+  </script>
+
+  <!-- 6 · Shaders (GLSL): atmósfera, nubes, mar, orilla, ciudad, revelado -->
+  <script>
+E.g.GLSL = {};
+E.g.fuente = (...partes) => '#version 300 es\n' + partes.join('\n');
+
+/* ---------------------------------------------------------------------
+   Común: constantes de la atmósfera terrestre (en km), azar y fases.
+   Valores de dispersión de Rayleigh, Mie y ozono medidos para la Tierra;
+   la bruma (Mie) va algo más cargada: es aire de costa.
+   --------------------------------------------------------------------- */
+E.g.GLSL.comun = `
+precision highp float;
+precision highp sampler2D;
+#define PI 3.14159265359
+const float RG = 6360.0;
+const float RT = 6460.0;
+const vec3  RAY_BETA = vec3(5.802e-3, 13.558e-3, 33.1e-3);
+const float RAY_H = 8.0;
+const float MIE_S = 3.996e-3 * 2.4;
+const float MIE_E = 4.40e-3 * 2.4;
+const float MIE_H = 1.2;
+const vec3  OZONO = vec3(0.650e-3, 1.881e-3, 0.085e-3);
+const float ALTURA_OJO = 0.0017; // 1,7 m sobre el mar
+
+float dRay(float h) { return exp(-h / RAY_H); }
+float dMie(float h) { return exp(-h / MIE_H); }
+float dOzono(float h) { return max(0.0, 1.0 - abs(h - 25.0) / 15.0); }
+vec3 extincion(float h) { return RAY_BETA * dRay(h) + MIE_E * dMie(h) + OZONO * dOzono(h); }
+
+// distancia hasta salir de una esfera de radio R desde el radio r, con coseno cenital mu
+float distEsfera(float r, float mu, float R) {
+  float d = r * r * (mu * mu - 1.0) + R * R;
+  return max(0.0, -r * mu + sqrt(max(d, 0.0)));
+}
+float distSuelo(float r, float mu) {
+  float d = r * r * (mu * mu - 1.0) + RG * RG;
+  return (mu < 0.0 && d >= 0.0) ? max(0.0, -r * mu - sqrt(d)) : -1.0;
+}
+
+// tabla de transmitancia (parametrización de Bruneton)
+vec2 uvTransmitancia(float r, float mu) {
+  float H = sqrt(RT * RT - RG * RG);
+  float rho = sqrt(max(0.0, r * r - RG * RG));
+  float d = distEsfera(r, mu, RT);
+  float dmin = RT - r, dmax = rho + H;
+  vec2 uv = vec2((d - dmin) / max(dmax - dmin, 1e-4), rho / H);
+  return (uv * vec2(255.0, 63.0) + 0.5) / vec2(256.0, 64.0);
+}
+vec3 transmitancia(sampler2D t, float r, float mu) { return texture(t, uvTransmitancia(r, mu)).rgb; }
+
+// la sombra de la Tierra: qué parte del sol se ve desde el radio r (borde suave del disco solar)
+float solVisible(float r, float mu) {
+  float muH = -sqrt(max(0.0, 1.0 - (RG / r) * (RG / r)));
+  return smoothstep(muH - 0.0047, muH + 0.0047, mu);
+}
+
+float faseRay(float c) { return 3.0 / (16.0 * PI) * (1.0 + c * c); }
+float faseMie(float c, float g) { // Cornette-Shanks
+  float g2 = g * g;
+  return 3.0 / (8.0 * PI) * ((1.0 - g2) * (1.0 + c * c)) / ((2.0 + g2) * pow(max(1.0 + g2 - 2.0 * g * c, 1e-4), 1.5));
+}
+float faseHG(float c, float g) { float g2 = g * g; return (1.0 - g2) / (4.0 * PI * pow(max(1.0 + g2 - 2.0 * g * c, 1e-4), 1.5)); }
+
+float hash12(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
+float hash13(vec3 p3) { p3 = fract(p3 * 0.1031); p3 += dot(p3, p3.zyx + 31.32); return fract((p3.x + p3.y) * p3.z); }
+vec3 hash33(vec3 p3) { p3 = fract(p3 * vec3(0.1031, 0.1030, 0.0973)); p3 += dot(p3, p3.yxz + 33.33); return fract((p3.xxy + p3.yxx) * p3.zyx); }
+float lum(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
+`;
+
+/* Tabla de transmitancia: cuánta luz sobrevive al cruzar el aire (256×64, se calcula una vez) */
+E.g.GLSL.transmitancia = E.g.fuente(E.g.GLSL.comun, `
+out vec4 color;
+void main() {
+  vec2 uv = (gl_FragCoord.xy - 0.5) / vec2(255.0, 63.0);
+  float H = sqrt(RT * RT - RG * RG);
+  float rho = H * uv.y;
+  float r = sqrt(rho * rho + RG * RG);
+  float dmin = RT - r, dmax = rho + H;
+  float d = dmin + uv.x * (dmax - dmin);
+  float mu = d == 0.0 ? 1.0 : clamp((H * H - rho * rho - d * d) / (2.0 * r * d), -1.0, 1.0);
+  float dist = distEsfera(r, mu, RT);
+  vec3 tau = vec3(0.0);
+  const int N = 48;
+  float paso = dist / float(N);
+  for (int i = 0; i < N; i++) {
+    float t = (float(i) + 0.5) * paso;
+    float rr = sqrt(r * r + t * t + 2.0 * r * mu * t);
+    tau += extincion(rr - RG) * paso;
+  }
+  color = vec4(exp(-tau), 1.0);
+}`);
+
+/* Tabla del cielo vista desde la orilla: la luz que llega de cada dirección (se rehace cada fotograma).
+   u: ángulo respecto al sol (más resolución cerca de él) · v: elevación (más resolución cerca del horizonte) */
+E.g.GLSL.cieloLUT = E.g.fuente(E.g.GLSL.comun, `
+uniform sampler2D uTrans;
+uniform vec3 uSol;
+uniform float uSolI;
+uniform vec2 uTam;
+out vec4 color;
+void main() {
+  vec2 uv = (gl_FragCoord.xy - 0.5) / (uTam - 1.0);
+  float phi = PI * uv.x * uv.x;
+  float c = 2.0 * uv.y - 1.0;
+  float l = sign(c) * 0.5 * PI * c * c;
+  vec3 dir = vec3(sin(phi) * cos(l), sin(l), -cos(phi) * cos(l));
+  vec3 sol = vec3(0.0, uSol.y, -sqrt(max(0.0, 1.0 - uSol.y * uSol.y)));
+  float r = RG + ALTURA_OJO;
+  float mu = dir.y;
+  float ds = distSuelo(r, mu);
+  float dist = ds > 0.0 ? ds : distEsfera(r, mu, RT);
+  float cosT = dot(dir, sol);
+  float fR = faseRay(cosT), fM = faseMie(cosT, 0.82);
+  vec3 L = vec3(0.0), T = vec3(1.0);
+  const int N = 36;
+  float tPrev = 0.0;
+  for (int i = 0; i < N; i++) {
+    float k = (float(i) + 1.0) / float(N);
+    float t1 = dist * k * k;               // más muestras cerca del ojo
+    float dt = t1 - tPrev;
+    float t = tPrev + 0.5 * dt;
+    tPrev = t1;
+    vec3 p = vec3(0.0, r, 0.0) + dir * t;
+    float rr = length(p);
+    float h = max(0.0, rr - RG);
+    float muS = dot(p / rr, sol);
+    vec3 Ts = transmitancia(uTrans, rr, muS) * solVisible(rr, muS);
+    vec3 sR = RAY_BETA * dRay(h);
+    float sM = MIE_S * dMie(h);
+    float zE = (h - 22.0) / 7.0;
+    float sE = 4.0e-4 * exp(-zE * zE);   // velo fino de aerosoles a ~22 km
+    // dispersión múltiple aproximada: la luz que rebota varias veces y rellena las sombras
+    vec3 ms = transmitancia(uTrans, rr, max(muS, 0.0)) * solVisible(rr, muS + 0.09) * 0.11;
+    vec3 dispersion = (sR * fR + sM * fM + sE * faseMie(cosT, 0.72)) * Ts + (sR + sM) * ms;
+    vec3 ext = extincion(h) + sE;
+    vec3 Tseg = exp(-ext * dt);
+    L += T * (dispersion - dispersion * Tseg) / max(ext, vec3(1e-7));
+    T *= Tseg;
+  }
+  color = vec4(L * uSolI, 1.0);
+}`);
+/* ---------------------------------------------------------------------
+   Escena principal, parte 1: lo que hay por encima del horizonte.
+   --------------------------------------------------------------------- */
+E.g.GLSL.cielo = `
+uniform sampler2D uTrans, uCielo, uRuido, uAgua;
+uniform vec2 uTamLUT;
+uniform vec3 uCamF, uCamR, uCamU;
+uniform vec2 uTan;
+uniform float uPix;          // tamaño angular de un píxel (rad)
+uniform vec3 uSol;
+uniform float uSolAz, uSolI;
+uniform vec3 uLuna, uLucero;
+uniform float uTiempo, uNoche, uCobertura;
+uniform vec2 uViento;        // deriva de las nubes (km)
+uniform vec4 uCiudad;        // acimut inicial y final (grados), luces encendidas, -
+uniform vec4 uLuces[6];      // fuegos: dirección + intensidad
+uniform vec3 uLucesCol[6];
+uniform vec4 uOla;           // fase de la ola, distancia de la orilla (m), subida máxima (m), -
+
+float bajaDe(float a, float b, float x) { return 1.0 - smoothstep(a, b, x); }
+
+// el cielo precalculado, para cualquier dirección
+vec3 cieloLUT(vec3 dir) {
+  float az = atan(dir.x, -dir.z) - uSolAz;
+  az = abs(mod(az + PI, 2.0 * PI) - PI);
+  float l = asin(clamp(dir.y, -1.0, 1.0));
+  vec2 uv = vec2(sqrt(az / PI), 0.5 + 0.5 * sign(l) * sqrt(abs(l) / (0.5 * PI)));
+  return texture(uCielo, (uv * (uTamLUT - 1.0) + 0.5) / uTamLUT).rgb;
+}
+
+// la luz del sol que llega a un punto (centro de la Tierra en el origen, km)
+vec3 luzSol(vec3 p) {
+  float r = length(p), mu = dot(p / r, uSol);
+  return uSolI * transmitancia(uTrans, r, mu) * solVisible(r, mu);
+}
+
+vec3 transmitanciaVista(vec3 dir) { return transmitancia(uTrans, RG + ALTURA_OJO, max(dir.y, 0.0004)); }
+
+/* De noche el cielo no es negro: brillo del propio aire y el halo naranja de la ciudad */
+vec3 resplandorNoche(vec3 dir) {
+  float h = max(dir.y, 0.0);
+  vec3 c = vec3(0.0006, 0.0009, 0.0021) * (0.5 + 0.5 * exp(-h * 3.0));
+  float az = degrees(atan(dir.x, -dir.z));
+  float medio = 0.5 * (uCiudad.x + uCiudad.y), ancho = uCiudad.y - uCiudad.x;
+  float k = (az - medio) / ancho;
+  c += vec3(0.0044, 0.002, 0.0011) * exp(-k * k * 2.2) * exp(-h * 16.0) * uCiudad.z;
+  return c * uNoche;
+}
+
+
+/* El sol: disco con el borde más oscuro, aplastado por la refracción y con rayo verde al final */
+vec3 discoSol(vec3 dir) {
+  const float R = 0.0108; // algo más grande que el real, como con teleobjetivo
+  float elev = asin(clamp(dir.y, -1.0, 1.0)), elevS = asin(clamp(uSol.y, -1.0, 1.0));
+  float az = mod(atan(dir.x, -dir.z) - uSolAz + PI, 2.0 * PI) - PI;
+  float aplastado = mix(0.8, 1.0, smoothstep(-R, 0.06, elevS));
+  vec2 q = vec2(az * cos(elev), (elev - elevS) / aplastado) / R;
+  float r = length(q);
+  if (r > 1.05) return vec3(0.0);
+  float borde = bajaDe(1.0 - 1.5 * uPix / R, 1.0, r);
+  float limbo = 1.0 - 0.62 * (1.0 - sqrt(max(0.0, 1.0 - r * r)));
+  vec3 c = uSolI * 70.0 * transmitanciaVista(dir) * limbo * borde;
+  float verde = smoothstep(-1.15 * R, -0.85 * R, elevS) * bajaDe(-0.85 * R, -0.6 * R, elevS);
+  c *= mix(vec3(1.0), vec3(0.35, 1.5, 0.75), verde * smoothstep(0.2, 0.9, q.y));
+  return c;
+}
+
+/* La luna: una esfera iluminada de verdad por el sol, con mares y luz cenicienta */
+vec3 luna(vec3 dir) {
+  const float R = 0.0088;
+  vec3 L = uLuna;
+  vec3 e1 = normalize(cross(L, vec3(0.0, 1.0, 0.0)));
+  vec3 e2 = cross(e1, L);
+  vec2 q = vec2(dot(dir - L, e1), dot(dir - L, e2)) / R;
+  float r2 = dot(q, q);
+  if (r2 > 1.1 || dot(dir, L) < 0.0) return vec3(0.0);
+  vec3 n = normalize(e1 * q.x + e2 * q.y - L * sqrt(max(0.0, 1.0 - r2)));
+  float luz = max(dot(n, uSol), 0.0);
+  float mares = texture(uRuido, q * 0.16 + vec2(0.31, 0.67)).g * 0.6 + texture(uRuido, q * 0.45 + 0.2).r * 0.4;
+  float albedo = 0.9 - 0.38 * smoothstep(0.48, 0.66, mares);
+  float borde = bajaDe(1.0 - 1.5 * uPix / R, 1.0, sqrt(r2));
+  return vec3(1.0, 0.95, 0.88) * albedo * (luz * 0.16 + 0.0012) * borde * transmitanciaVista(dir);
+}
+
+/* Estrellas: muchas débiles y pocas brillantes, de colores distintos; la atmósfera las apaga abajo */
+vec3 estrellas(vec3 dir) {
+  vec3 p = dir * 300.0;
+  vec3 c = floor(p);
+  float h = hash13(c);
+  if (h > 0.036) return vec3(0.0);
+  vec3 pos = c + 0.2 + 0.6 * hash33(c + 1.7);
+  float d = length(p - pos);
+  float s = max(uPix * 300.0 * 0.7, 0.03);
+  float brillo = 0.0015 + 0.16 * pow(hash13(c + 7.3), 7.0);
+  float titila = 0.7 + 0.3 * sin(uTiempo * (2.0 + 7.0 * hash13(c + 3.1)) + h * 300.0);
+  vec3 tono = mix(vec3(1.0, 0.82, 0.66), vec3(0.72, 0.84, 1.0), hash13(c + 11.0));
+  return tono * brillo * titila * exp(-d * d / (s * s));
+}
+
+/* ---------- nubes: dos capas, con sombra propia y la luz real del sol a su altura ---------- */
+float fbmNube(vec2 p) {
+  float f = texture(uRuido, p).r * 0.5;
+  f += texture(uRuido, p * 2.03 + 0.17).r * 0.25;
+  f += texture(uRuido, p * 4.07 + 0.41).g * 0.125;
+  f += texture(uRuido, p * 8.13 + 0.73).r * 0.0625;
+  return f / 0.9375;
+}
+
+float densidadCumulos(vec2 x) {
+  vec2 p = (x + uViento) * 0.075;
+  float grande = texture(uRuido, x * 0.0021 + vec2(0.37, 0.11)).g;   // claros y bancos de nubes
+  float cob = uCobertura + (0.5 - grande) * 0.6;
+  p += (vec2(texture(uRuido, p * 0.31).r, texture(uRuido, p * 0.31 + 0.5).g) - 0.5) * 0.06;
+  float d = fbmNube(p) * 0.68 + texture(uRuido, p * 1.9 + 0.3).b * 0.32;
+  d = smoothstep(cob, cob + 0.17, d);
+  return d * (1.0 - 0.4 * texture(uRuido, p * 11.0).r * (1.0 - d)); // bordes deshilachados
+}
+
+float densidadCirros(vec2 x) {
+  vec2 p = x + uViento * 1.7;
+  float zonas = smoothstep(0.4, 0.66, texture(uRuido, p * 0.0035 + 0.71).r);   // solo en algunas zonas, como pinceladas
+  vec2 w = (texture(uRuido, p * 0.004).rg - 0.5) * 0.08;
+  p = mat2(0.94, 0.34, -0.34, 0.94) * p * vec2(0.011, 0.034) + w;
+  float f = texture(uRuido, p).g * 0.55 + texture(uRuido, p * 2.7 + 0.5).r * 0.3 + texture(uRuido, p * 7.0).g * 0.15;
+  return smoothstep(0.47, 0.8, f) * zonas;
+}
+
+vec4 nubes(vec3 dir, vec3 fondo, bool barato) {
+  vec4 acc = vec4(0.0);
+  if (dir.y < 0.002) return acc;
+  float r0 = RG + ALTURA_OJO;
+  vec3 o = vec3(0.0, r0, 0.0);
+  vec3 amb = cieloLUT(vec3(0.0, 1.0, 0.0)) * 0.7 + cieloLUT(normalize(vec3(1.0, 0.45, 0.0))) * 0.25 + cieloLUT(normalize(vec3(uSol.x, 0.18, uSol.z))) * 0.05
+            + resplandorNoche(normalize(vec3(0.0, 0.2, -1.0))) * 1.2;
+  float c = dot(dir, uSol);
+
+  // cirros a 8 km: siguen rosas un rato después de ponerse el sol
+  {
+    float t = distEsfera(r0, dir.y, RG + 8.0);
+    vec3 p = o + dir * t;
+    float d = densidadCirros(p.xz) * smoothstep(420.0, 160.0, t);
+    if (d > 0.002) {
+      vec3 col = luzSol(p) * (faseHG(c, 0.5) * 2.2 + 0.05) + amb * 0.4;
+      col = mix(col, fondo, 1.0 - exp(-t / 140.0));
+      float a = d * 0.8 * exp(-t / 500.0);
+      acc = vec4(col * a, a);
+    }
+  }
+  // cúmulos a 2,2 km
+  {
+    float t = distEsfera(r0, dir.y, RG + 2.2);
+    vec3 p = o + dir * t;
+    float d = densidadCumulos(p.xz) * smoothstep(150.0, 60.0, t);
+    if (d > 0.002) {
+      vec3 up = normalize(p);
+      float senoS = dot(uSol, up);
+      vec3 hacia = uSol - up * senoS;
+      vec2 hz = length(hacia) > 1e-4 ? normalize(hacia.xz) : vec2(0.0, -1.0);
+      float recorrido = clamp(0.35 / max(senoS, 0.07), 0.3, 4.0);
+      float od = densidadCumulos(p.xz + hz * recorrido * 0.3) + densidadCumulos(p.xz + hz * recorrido * 0.75);
+      if (!barato) od += densidadCumulos(p.xz + hz * recorrido * 1.3);
+      float sombra = max(exp(-od * 1.5), 0.28 * exp(-od * 0.35));
+      float polvo = 1.0 - exp(-d * 3.0);
+      float fase = faseHG(c, 0.55) * 0.6 + faseHG(c, -0.2) * 0.15 + 0.07;
+      float porDebajo = bajaDe(-0.02, 0.1, senoS);   // sol más bajo que la nube: le da por debajo
+      vec3 col = luzSol(p) * sombra * (fase * 4.5 * mix(polvo, 1.0, 0.6) + porDebajo * 0.3) + amb * (0.6 + 0.4 * (1.0 - d));
+      col = mix(col, fondo, 1.0 - exp(-t / 75.0));
+      float a = (1.0 - exp(-d * 2.4 * min(1.0 / max(dir.y, 0.05), 7.0))) * exp(-t / 260.0);
+      acc = vec4(col * a + acc.rgb * (1.0 - a), a + acc.a * (1.0 - a));
+    }
+  }
+  return acc;
+}
+
+/* ---------- la ciudad, a unos 12 km: bruma de distancia y ventanas que se encienden ---------- */
+vec4 ciudad(vec3 dir, vec3 fondo) {
+  float az = degrees(atan(dir.x, -dir.z));
+  float el = degrees(asin(clamp(dir.y, -1.0, 1.0)));
+  float a0 = uCiudad.x, a1 = uCiudad.y;
+  if (az < a0 || az > a1 || el > 3.0 || el < -0.02) return vec4(0.0);
+  float u = (az - a0) / (a1 - a0);
+  float perfil = smoothstep(0.0, 0.22, u) * bajaDe(0.72, 1.0, u) * (0.75 + 0.25 * sin(u * 9.0));
+  float celda = floor(az / 0.17);
+  float hb = hash12(vec2(celda, 3.1));
+  float torre = step(0.92, hash12(vec2(celda, 9.7)));
+  float alto = ((0.12 + 0.88 * pow(hb, 2.0)) * 1.3 + torre * 0.75) * perfil + 0.05;
+  float px = degrees(uPix);
+  float cubre = bajaDe(alto - px * 0.5, alto + px * 0.5, el);
+  // antenas en las torres
+  float centro = abs(fract(az / 0.17) - 0.5) * 0.17;
+  float antena = torre * step(centro, px * 0.5) * step(el, alto + 0.25);
+  cubre = max(cubre, antena);
+  if (cubre <= 0.0) return vec4(0.0);
+  vec3 col = fondo * 0.5;   // perspectiva aérea: el aire de en medio pinta los edificios
+  // ventanas
+  vec2 w = vec2(az / 0.055, el / 0.065);
+  vec2 wi = floor(w), wf = fract(w);
+  float forma = smoothstep(0.15, 0.35, wf.x) * bajaDe(0.65, 0.85, wf.x) * smoothstep(0.2, 0.4, wf.y) * bajaDe(0.65, 0.85, wf.y);
+  float h = hash12(wi + celda * 17.13);
+  float umbral = uCiudad.z * (0.35 + 0.4 * hash12(vec2(celda, 1.3)));
+  float encendida = step(h, umbral) * step(el, alto - 0.04);
+  float parpadeo = step(0.004, fract(h * 91.7 + uTiempo * 0.013 * hash12(wi)));
+  vec3 calida = vec3(1.0, 0.72, 0.42), fria = vec3(0.68, 0.82, 1.0);
+  col += mix(calida, fria, step(0.82, fract(h * 37.0))) * forma * encendida * parpadeo * 0.05;
+  // luz roja de aviso en lo alto de las torres
+  float roja = torre * step(centro, px) * bajaDe(alto + 0.22, alto + 0.28, el) * step(alto + 0.2, el);
+  float pulso = step(0.86, fract(uTiempo * 0.55 + celda * 0.37));
+  col += vec3(0.3, 0.02, 0.012) * roja * pulso * smoothstep(0.25, 0.5, uNoche + uCiudad.z * 0.5);
+  return vec4(col, cubre);
+}
+
+/* El destello de los fuegos ilumina el aire de alrededor */
+vec3 resplandorFuegos(vec3 dir) {
+  vec3 acc = vec3(0.0);
+  for (int i = 0; i < 6; i++) {
+    if (uLuces[i].w <= 0.0) continue;
+    float a = 1.0 - dot(dir, uLuces[i].xyz);
+    acc += uLucesCol[i] * uLuces[i].w * (0.05 * exp(-a * 900.0) + 0.006 * exp(-a * 60.0));
+  }
+  return acc;
+}
+
+/* Todo lo que se ve por encima del horizonte (o reflejado en el agua) */
+/* El lucero de la tarde: el primer punto que se enciende */
+vec3 lucero(vec3 dir) {
+  float a = 1.0 - dot(dir, uLucero);
+  float s = max(uPix * 0.8, 0.00018);
+  return vec3(1.0, 0.97, 0.9) * 0.4 * exp(-a / (s * s * 0.5)) * smoothstep(0.0, 0.25, uNoche + 0.08);
+}
+
+vec3 cielo(vec3 dir, bool barato) {
+  vec3 fondo = cieloLUT(dir) + resplandorNoche(dir);
+  vec3 col = fondo;
+  if (!barato) col += (estrellas(dir) * uNoche + lucero(dir)) * transmitanciaVista(dir) + luna(dir) + discoSol(dir);
+  vec4 n = nubes(dir, fondo, barato);
+  col = col * (1.0 - n.a) + n.rgb;
+  vec4 ci = ciudad(dir, fondo);
+  col = mix(col, ci.rgb, ci.a);
+  return col + resplandorFuegos(dir);
+}
+`;
+/* ---------------------------------------------------------------------
+   Escena principal, parte 2: el mar, la orilla y la arena (en metros).
+   --------------------------------------------------------------------- */
+E.g.GLSL.mar = `
+const float OJO = 1.2; // metros: sentado en la arena
+
+// olas largas: ondas con la relación de dispersión del agua profunda (w² = g·k)
+vec2 gradienteOlas(vec2 xz) {
+  vec3 olas[5] = vec3[5](vec3(0.08, 38.0, 0.2), vec3(-0.3, 23.0, 0.11), vec3(0.42, 14.0, 0.065), vec3(-0.62, 8.0, 0.032), vec3(0.95, 4.6, 0.016));
+  vec2 g = vec2(0.0);
+  for (int i = 0; i < 5; i++) {
+    vec2 d = vec2(sin(olas[i].x), cos(olas[i].x));
+    float k = 6.2832 / olas[i].y;
+    float fase = dot(d, xz) * k - sqrt(9.81 * k) * uTiempo + float(i) * 1.7;
+    g += d * (olas[i].z * k * cos(fase));
+  }
+  return g;
+}
+
+vec2 detalleAgua(vec2 xz, float dist) {
+  vec2 n1 = texture(uAgua, xz * 0.09 + uTiempo * vec2(0.011, 0.019)).rg * 2.0 - 1.0;
+  vec2 n2 = texture(uAgua, xz * 0.31 + uTiempo * vec2(-0.024, 0.015)).rg * 2.0 - 1.0;
+  vec2 n3 = texture(uAgua, xz * 1.3 + uTiempo * vec2(0.05, -0.04)).rg * 2.0 - 1.0;
+  float cerca = 1.0 / (1.0 + dist * 0.006);
+  return (n1 * 0.16 + n2 * 0.1 + n3 * 0.05 * cerca) * mix(0.35, 1.0, cerca);
+}
+
+float beckmann(float nh, float m) {
+  float m2 = m * m, nh2 = max(nh * nh, 1e-4);
+  return exp((nh2 - 1.0) / (m2 * nh2)) / (PI * m2 * nh2 * nh2);
+}
+vec3 especular(vec3 n, vec3 v, vec3 L, vec3 C, float m, float F) {
+  if (L.y < -0.02) return vec3(0.0);
+  return C * beckmann(max(dot(n, normalize(L + v)), 0.0), m) * F / (4.0 * max(dot(n, v), 0.05));
+}
+
+/* ---------- la orilla: cada ola rompe, sube por la arena y se retira ---------- */
+float faseOla(float x) { return fract(uOla.x + 0.035 * sin(x * 0.08) + 0.004 * x); }
+float subida(float f) { return smoothstep(0.3, 0.45, f) * bajaDe(0.45, 0.97, f); }
+float orilla(float x) { return uOla.y + 1.4 * sin(x * 0.045 + 0.7) + 0.6 * sin(x * 0.13 + 2.0); }
+
+/* Huellas: alguien ha caminado hacia el agua. Las olas borran las últimas. */
+float huellas(vec2 q) {
+  float D = q.y;
+  if (D < 2.5 || abs(q.x - (-0.1 + 0.25 * sin(D * 0.25 + 1.0))) > 0.6) return 0.0;
+  const float PASO = 0.74;
+  float i0 = floor(D / PASO - 0.5);
+  float h = 0.0;
+  for (int k = 0; k < 2; k++) {
+    float j = i0 + float(k);
+    float Dj = (j + 0.5) * PASO;
+    float lado = mod(j, 2.0) < 1.0 ? -1.0 : 1.0;
+    vec2 d = vec2(q.x - (-0.1 + 0.25 * sin(Dj * 0.25 + 1.0) + lado * 0.12), D - Dj);
+    float ang = lado * 0.12;
+    d = mat2(cos(ang), sin(ang), -sin(ang), cos(ang)) * d;
+    float planta = length((d - vec2(0.0, 0.05)) / vec2(0.05, 0.085));
+    float talon = length((d + vec2(0.0, 0.08)) / vec2(0.04, 0.05));
+    float hueco = min(planta, talon);
+    float borrada = bajaDe(uOla.y - uOla.z - 0.3, uOla.y - uOla.z + 0.5, Dj);
+    h += (-0.034 * bajaDe(0.5, 1.0, hueco) + 0.006 * exp(-16.0 * (hueco - 1.12) * (hueco - 1.12))) * borrada;
+  }
+  return h;
+}
+
+float alturaArena(vec2 q) {
+  float h = sin(q.x * 9.0 + q.y * 2.3 + texture(uRuido, q * 0.07).r * 7.0) * 0.0035; // ondulaciones del viento
+  h += (texture(uRuido, q * 0.6).g - 0.5) * 0.008;
+  return h + huellas(q);
+}
+
+vec3 normalArena(vec2 q) {
+  const float e = 0.012;
+  float h0 = alturaArena(q);
+  return normalize(vec3(-(alturaArena(q + vec2(e, 0.0)) - h0) / e, 1.0, (alturaArena(q + vec2(0.0, e)) - h0) / e));
+}
+
+vec3 albedoArena(vec2 q, float mojado) {
+  vec3 a = vec3(0.68, 0.55, 0.42) * (0.84 + 0.32 * texture(uRuido, q * 0.9).r) * (0.94 + 0.12 * texture(uRuido, q * 7.0).a);
+  return a * mix(1.0, 0.48, mojado); // mojada es más oscura
+}
+
+vec3 arena(vec3 dir, vec2 q, float mojado, vec3 solA, vec3 amb) {
+  vec3 n = normalArena(q);
+  vec3 hs = normalize(vec3(uSol.x, 0.3, uSol.z));
+  vec3 cieloSol = cieloLUT(normalize(vec3(uSol.x, 0.05, uSol.z)));   // el horizonte encendido también ilumina
+  vec3 col = albedoArena(q, mojado) * (solA * max(dot(n, uSol), 0.0) * 0.32 + amb * (0.5 + 0.5 * n.y) + cieloSol * max(dot(n, hs), 0.0) * 0.22);
+  // granos de arena que destellan al sol
+  vec2 g = floor(q * 240.0);
+  float grano = step(0.9965, hash12(g)) * (1.0 - mojado) * bajaDe(8.0, 14.0, q.y);
+  vec3 gn = normalize(n + (hash33(vec3(g, 1.0)) - 0.5) * 1.3);
+  col += grano * solA * pow(max(dot(reflect(dir, gn), uSol), 0.0), 50.0) * 1.5;
+  // la arena mojada hace de espejo del cielo
+  if (mojado > 0.01) {
+    vec3 nr = normalize(mix(n, vec3(0.0, 1.0, 0.0), 0.65));
+    float F = 0.02 + 0.98 * pow(1.0 - max(dot(nr, -dir), 0.0), 5.0);
+    vec3 r = reflect(dir, nr); r.y = abs(r.y) + 0.0005;
+    col = mix(col, cielo(r, true), clamp(F * 1.3, 0.0, 1.0) * mojado);
+    col += especular(nr, -dir, uSol, solA * 0.06, 0.09, F) * mojado * 0.6;
+  }
+  return col;
+}
+
+/* ---------- mar y orilla ---------- */
+vec3 ambienteSuelo() {
+  vec3 s = normalize(vec3(uSol.x, 0.0, uSol.z) + vec3(0.0, 0.0, -1e-4));
+  return cieloLUT(vec3(0.0, 1.0, 0.0)) * 0.45 + cieloLUT(normalize(vec3(s.x, 0.22, s.z))) * 0.35
+       + cieloLUT(normalize(vec3(-s.x, 0.22, -s.z))) * 0.2 + resplandorNoche(vec3(0.0, 1.0, 0.0)) * 1.5;
+}
+
+vec3 superficie(vec3 dir) {
+  float t = OJO / max(-dir.y, 1e-5);
+  vec3 p = vec3(0.0, OJO, 0.0) + dir * t;
+  float D = -p.z, x = p.x;
+  vec2 q = vec2(x, D);
+  vec3 solA = luzSol(vec3(0.0, RG + ALTURA_OJO, 0.0));
+  vec3 amb = ambienteSuelo();
+  float f = faseOla(x);
+  float D0 = orilla(x);
+  float Dw = D0 - uOla.z * subida(f);       // hasta dónde llega el agua ahora
+  float mojado = smoothstep(D0 - uOla.z - 0.7, D0 - uOla.z + 0.5, D);
+  vec3 col;
+  if (D < Dw) {
+    col = arena(dir, q, mojado, solA, amb);
+    // la lámina que se acaba de retirar aún brilla un instante
+    col *= 1.0 + 0.25 * bajaDe(0.0, 0.6, Dw - D) * step(0.45, f);
+  } else {
+    vec3 v = -dir;
+    vec2 g = gradienteOlas(p.xz) * smoothstep(D0, D0 + 25.0, D) * exp(-t / 260.0) + detalleAgua(p.xz, t);
+    // la siguiente ola se levanta antes de romper
+    float cresta = 0.0;
+    if (f > 0.6) {
+      float Dc = D0 + 15.0 + 12.0 * (1.0 - (f - 0.6) / 0.4);
+      float z = (D - Dc) / 2.2;
+      cresta = exp(-z * z) * 0.5 * smoothstep(0.6, 0.95, f);
+      g.y += 2.0 * z / 2.2 * cresta;
+    }
+    vec3 n = normalize(vec3(-g.x, 1.0, -g.y));
+    float cosV = max(dot(n, v), 0.03);
+    float F = 0.02 + 0.98 * pow(1.0 - cosV, 5.0);
+    vec3 r = reflect(dir, n); r.y = abs(r.y) + 0.0005;
+    vec3 reflejo = cielo(r, true);
+    float rug = mix(0.055, 0.3, smoothstep(40.0, 4000.0, t));
+    vec3 brillo = especular(n, v, uSol, solA * 0.06, rug, F);
+    brillo += especular(n, v, uLuna, vec3(0.0004) * transmitanciaVista(uLuna), rug * 1.3, F);
+    for (int i = 0; i < 6; i++) {
+      if (uLuces[i].w > 0.0) brillo += especular(n, v, uLuces[i].xyz, uLucesCol[i] * uLuces[i].w * 0.0012, rug * 1.6 + 0.05, F);
+    }
+    // lo que se ve a través del agua: arena turquesa cerca, azul profundo lejos
+    float prof = (D - Dw) * 0.06 + max(D - D0, 0.0) * 0.04;
+    vec3 Tagua = exp(-vec3(0.42, 0.075, 0.06) * prof * 2.0);
+    vec3 fondoArena = albedoArena(q, 1.0) * (solA * max(uSol.y, 0.0) * 0.3 + amb * 0.9);
+    vec3 profundo = vec3(0.0035, 0.016, 0.028) * (amb * 1.2 + solA * 0.05);
+    vec3 cuerpo = mix(profundo, fondoArena, Tagua);
+    // a contraluz, la cresta deja pasar la luz: turquesa
+    float contraluz = pow(max(dot(dir, uSol), 0.0), 5.0);
+    cuerpo += vec3(0.05, 0.62, 0.5) * solA * (cresta * 1.6 + 0.04) * (0.2 + contraluz) * 0.7;
+    col = mix(cuerpo, reflejo, F) + brillo;
+    // espuma
+    float esp = bajaDe(0.0, 0.5 + 0.4 * step(0.3, f) * step(f, 0.45), D - Dw) * (0.5 + 0.5 * texture(uRuido, q * 0.9 + uTiempo * 0.05).r);
+    if (f < 0.34) {
+      float Db = D0 + 15.0 * (1.0 - f / 0.32);
+      esp += smoothstep(Db - 0.4, Db + 0.1, D) * bajaDe(Db + 0.6, Db + 3.0 + f * 18.0, D) * (1.0 - 0.6 * smoothstep(0.2, 0.34, f));
+    }
+    esp += 0.45 * smoothstep(0.55, 0.72, texture(uRuido, vec2(x * 0.35, D * 0.6 - uTiempo * 0.08)).b) * smoothstep(D0, D0 + 2.0, D) * bajaDe(D0 + 8.0, D0 + 22.0, D);
+    esp = clamp(esp * (0.6 + 0.6 * texture(uRuido, q * 0.45 - uTiempo * 0.03).g), 0.0, 1.0);
+    vec3 espuma = vec3(0.92, 0.94, 0.97) * (solA * max(uSol.y + 0.12, 0.0) * 1.4 + amb * 1.05);
+    col = mix(col, espuma, esp);
+  }
+  // el aire entre el ojo y el punto (bruma del horizonte)
+  return col * exp(-extincion(0.0) * t * 0.001) + cieloLUT(dir);
+}
+
+in vec2 vUv;
+out vec4 color;
+void main() {
+  vec2 ndc = vUv * 2.0 - 1.0;
+  vec3 dir = normalize(uCamF + uCamR * (ndc.x * uTan.x) + uCamU * (ndc.y * uTan.y));
+  vec3 col = dir.y >= 0.0 ? cielo(dir, false) : superficie(dir);
+  if (any(isnan(col)) || any(isinf(col))) col = vec3(0.0);
+  color = vec4(min(col, vec3(6e4)), 1.0);
+}
+`;
+
+E.g.GLSL.escena = E.g.fuente(E.g.GLSL.comun, E.g.GLSL.cielo, E.g.GLSL.mar);
+/* ---------------------------------------------------------------------
+   Revelado: brillo (bloom) en cadena y el paso final de "película".
+   --------------------------------------------------------------------- */
+E.g.GLSL.bajar = E.g.fuente(E.g.GLSL.comun, `
+uniform sampler2D uTex, uSil;
+uniform vec2 uTexel;
+uniform float uPrimero, uUmbral, uExpo;
+in vec2 vUv;
+out vec4 color;
+vec3 m(vec2 o) { return texture(uTex, vUv + o * uTexel).rgb; }
+float w(vec3 c) { return 1.0 / (1.0 + lum(c)); }
+void main() {
+  vec3 a = m(vec2(-2.0, 2.0)), b = m(vec2(0.0, 2.0)), c = m(vec2(2.0, 2.0));
+  vec3 d = m(vec2(-2.0, 0.0)), e = m(vec2(0.0)), f = m(vec2(2.0, 0.0));
+  vec3 g = m(vec2(-2.0, -2.0)), h = m(vec2(0.0, -2.0)), i = m(vec2(2.0, -2.0));
+  vec3 j = m(vec2(-1.0, 1.0)), k = m(vec2(1.0, 1.0)), l = m(vec2(-1.0, -1.0)), n = m(vec2(1.0, -1.0));
+  vec3 r;
+  if (uPrimero > 0.5) {
+    // media de Karis: evita que un solo píxel brillante parpadee
+    vec3 g0 = (a + b + d + e) * 0.25, g1 = (b + c + e + f) * 0.25, g2 = (d + e + g + h) * 0.25, g3 = (e + f + h + i) * 0.25, g4 = (j + k + l + n) * 0.25;
+    float w0 = w(g0) * 0.125, w1 = w(g1) * 0.125, w2 = w(g2) * 0.125, w3 = w(g3) * 0.125, w4 = w(g4) * 0.5;
+    r = (g0 * w0 + g1 * w1 + g2 * w2 + g3 * w3 + g4 * w4) / (w0 + w1 + w2 + w3 + w4) * uExpo;
+    float br = max(r.r, max(r.g, r.b)), rodilla = uUmbral * 0.5;
+    float blando = clamp(br - uUmbral + rodilla, 0.0, 2.0 * rodilla);
+    blando = blando * blando / (4.0 * rodilla + 1e-4);
+    r *= max(blando, br - uUmbral) / max(br, 1e-4);
+    r *= 1.0 - 0.92 * texture(uSil, vUv).a;
+    r = min(r, vec3(3e4)); // que nada desborde la media precisión
+  } else {
+    r = e * 0.125 + (a + c + g + i) * 0.03125 + (b + d + f + h) * 0.0625 + (j + k + l + n) * 0.125;
+  }
+  color = vec4(r, 1.0);
+}`);
+
+E.g.GLSL.subir = E.g.fuente(E.g.GLSL.comun, `
+uniform sampler2D uTex;
+uniform vec2 uTexel;
+in vec2 vUv;
+out vec4 color;
+void main() {
+  vec2 o = uTexel;
+  vec3 r = texture(uTex, vUv).rgb * 4.0;
+  r += (texture(uTex, vUv + vec2(o.x, 0.0)).rgb + texture(uTex, vUv - vec2(o.x, 0.0)).rgb + texture(uTex, vUv + vec2(0.0, o.y)).rgb + texture(uTex, vUv - vec2(0.0, o.y)).rgb) * 2.0;
+  r += texture(uTex, vUv + o).rgb + texture(uTex, vUv - o).rgb + texture(uTex, vUv + vec2(o.x, -o.y)).rgb + texture(uTex, vUv + vec2(-o.x, o.y)).rgb;
+  color = vec4(r / 16.0, 1.0);
+}`);
+
+E.g.GLSL.final = E.g.fuente(E.g.GLSL.comun, `
+uniform sampler2D uEscena, uBrillo, uSiluetas, uRuido, uAdapt;
+uniform float uExpo, uTiempo, uAspecto, uSolVis, uFuerzaBrillo, uHorizonteUV, uGND, uClave, uLocal;
+uniform vec2 uSolPantalla, uRes;
+uniform vec3 uSolColor, uLuzSiluetas;
+in vec2 vUv;
+out vec4 color;
+
+vec3 aces(vec3 x) { // curva de película ACES (ajuste de Stephen Hill)
+  const mat3 ENTRA = mat3(0.59719, 0.07600, 0.02840, 0.35458, 0.90834, 0.13383, 0.04823, 0.01566, 0.83777);
+  const mat3 SALE = mat3(1.60475, -0.10208, -0.00327, -0.53108, 1.10813, -0.07276, -0.07367, -0.00605, 1.07602);
+  vec3 v = ENTRA * x;
+  vec3 a = v * (v + 0.0245786) - 0.000090537;
+  vec3 b = v * (0.983729 * v + 0.4329510) + 0.238081;
+  return clamp(SALE * (a / b), 0.0, 1.0);
+}
+
+/* Paleta de playa al atardecer: los amarillos tiran a coral y rosa,
+   las sombras a violeta y las luces a melocotón. */
+vec3 gradoPlaya(vec3 c) {
+  float l = lum(c);
+  float mx = max(c.r, max(c.g, c.b)), mn = min(c.r, min(c.g, c.b));
+  float sat = (mx - mn) / max(mx, 1e-4);
+  float k = smoothstep(0.12, 0.5, sat) * smoothstep(0.0, 0.04, c.r - c.g) * smoothstep(0.0, 0.04, c.g - c.b) * (1.0 - smoothstep(0.6, 0.98, l));
+  c.g -= (c.g - c.b) * 0.16 * k;
+  c.b += (c.r - c.g) * 0.1 * k;
+  c *= vec3(1.02, 0.93, 1.04);   // balance de blancos creativo, hacia el magenta
+  c = mix(c, c * vec3(0.94, 0.88, 1.18), (1.0 - smoothstep(0.0, 0.3, l)) * 0.55);
+  c = mix(c, c * vec3(1.05, 0.98, 0.93), smoothstep(0.5, 1.0, l) * 0.3);
+  return max(mix(vec3(lum(c)), c, 1.16), 0.0);
+}
+
+void main() {
+  vec2 uv = vUv, dc = uv - 0.5;
+  // aberración cromática muy leve en los bordes, como en un objetivo real
+  float ab = dot(dc, dc) * 0.0045;
+  vec3 hdr = vec3(texture(uEscena, uv - dc * ab).r, texture(uEscena, uv).g, texture(uEscena, uv + dc * ab).b) * uExpo;
+
+  // adaptación local, como el ojo: abre las zonas oscuras y contiene las deslumbrantes
+  float Lloc = lum(texture(uAdapt, uv).rgb);
+  hdr *= pow(clamp(uClave / max(Lloc, 1e-5), 0.3, 5.0), uLocal);
+
+  // filtro degradado: el suelo, más abierto que el cielo (como hacen los fotógrafos de atardeceres)
+  hdr *= mix(1.0, uGND, smoothstep(uHorizonteUV + 0.01, uHorizonteUV - 0.14, uv.y));
+
+  // siluetas en primer plano (palmeras, velero, pájaros)
+  vec4 s = texture(uSiluetas, uv);
+  vec3 sLin = pow(s.rgb / max(s.a, 1e-4), vec3(2.2)) * s.a;
+  hdr = hdr * (1.0 - s.a) + sLin * uLuzSiluetas;
+
+  // ¿tapa alguna palmera el sol?
+  float tapado = 0.0;
+  for (int i = 0; i < 5; i++) {
+    vec2 o = vec2(float(i % 3) - 1.0, float(i / 3) - 0.5) * vec2(0.006 / uAspecto, 0.006);
+    tapado += texture(uSiluetas, uSolPantalla + o).a;
+  }
+  float solVis = uSolVis * (1.0 - tapado / 5.0) * smoothstep(3.0, 9.0, lum(texture(uEscena, uSolPantalla).rgb) * uExpo);
+
+  // brillo con la suciedad de la lente
+  float suciedad = smoothstep(0.62, 0.92, texture(uRuido, uv * vec2(uAspecto, 1.0) * 0.3 + 0.13).b) * 0.7 + texture(uRuido, uv * vec2(uAspecto, 1.0) * 1.7).r * 0.3;
+  hdr += texture(uBrillo, uv).rgb * uFuerzaBrillo * (1.0 + suciedad * 2.0 * solVis);
+
+  // destellos de lente y raya anamórfica del sol
+  if (solVis > 0.001) {
+    vec2 eje = 0.5 - uSolPantalla;
+    vec3 tintes[5] = vec3[5](vec3(1.0, 0.55, 0.35), vec3(0.45, 0.75, 1.0), vec3(1.0, 0.85, 0.6), vec3(0.75, 0.45, 1.0), vec3(0.5, 1.0, 0.8));
+    float pos[5] = float[5](0.32, 0.68, 1.12, 1.42, 1.9);
+    float rad[5] = float[5](0.03, 0.055, 0.018, 0.085, 0.04);
+    for (int i = 0; i < 5; i++) {
+      vec2 dd = (uv - (uSolPantalla + eje * pos[i])) * vec2(uAspecto, 1.0);
+      float disco = 1.0 - smoothstep(rad[i] * 0.55, rad[i], length(dd));
+      hdr += uSolColor * tintes[i] * disco * 0.006 * solVis;
+    }
+    vec2 d = (uv - uSolPantalla) * vec2(uAspecto, 1.0);
+    hdr += uSolColor * vec3(1.0, 0.72, 0.5) * exp(-abs(d.y) * 260.0) * exp(-abs(d.x) * 2.4) * 0.035 * solVis;
+  }
+
+  vec3 c = gradoPlaya(aces(hdr));
+  // viñeta
+  c *= mix(1.0, 1.0 - smoothstep(0.35, 1.25, length(dc * vec2(uAspecto * 0.85, 1.0)) * 1.25), 0.45);
+  c = pow(c, vec3(1.0 / 2.2));
+  // grano de película (más en las sombras) y difuminado contra las bandas de color
+  vec2 pg = uv * uRes / 256.0;
+  float g = texture(uRuido, pg + fract(vec2(uTiempo * 17.13, uTiempo * 31.71))).a - 0.5;
+  c += g * mix(0.05, 0.018, lum(c));
+  c += (hash12(gl_FragCoord.xy + fract(uTiempo) * 97.0) - 0.5) / 255.0;
+  color = vec4(c, 1.0);
+}`);
+  </script>
+
+  <!-- 7 · Siluetas (palmeras, velero, pájaros) y partículas -->
+  <script>
+(function () {
+  'use strict';
+  /* =====================================================================
+     SILUETAS: palmeras modeladas en 3D (cada hoja con sus foliolos),
+     un velero en el horizonte y una bandada de vez en cuando.
+     Se rehacen en cada fotograma (el viento las mueve) y se pintan con
+     multimuestreo, para que los bordes finos no tiemblen.
+     ===================================================================== */
+  const G = E.g;
+  if (!G) return;
+  const RAD = G.RAD;
+
+  const VS = `#version 300 es
+in vec4 aPos;        // x, y (px) · translucidez · alfa
+in float aLuz;       // emisión (luces del velero)
+uniform vec2 uTam, uSolPx;
+uniform float uRadioSol;
+uniform vec3 uBase, uBrillo;
+out vec4 vColor;
+void main() {
+  vec2 p = aPos.xy;
+  gl_Position = vec4(p.x / uTam.x * 2.0 - 1.0, 1.0 - p.y / uTam.y * 2.0, 0.0, 1.0);
+  vec2 d = (p - uSolPx) / uRadioSol;
+  vec3 c = uBase + uBrillo * aPos.z * exp(-dot(d, d)) + vec3(1.0, 0.9, 0.75) * aLuz;
+  vColor = vec4(c * aPos.w, aPos.w);   // premultiplicado
+}`;
+  const FS = `#version 300 es
+precision mediump float;
+in vec4 vColor;
+out vec4 color;
+void main() { color = vColor; }`;
+
+  let prog, vao, vbo, datos = new Float32Array(1 << 16), n = 0;
+
+  function asegurar(extra) {
+    if (n + extra <= datos.length) return;
+    const nuevo = new Float32Array(Math.max(datos.length * 2, n + extra));
+    nuevo.set(datos.subarray(0, n));
+    datos = nuevo;
+  }
+  function v(x, y, t, a, e) { datos[n++] = x; datos[n++] = y; datos[n++] = t; datos[n++] = a; datos[n++] = e; }
+  function tri(ax, ay, bx, by, cx, cy, t, a, e = 0) { asegurar(15); v(ax, ay, t, a, e); v(bx, by, t, a, e); v(cx, cy, t, a, e); }
+  function quad(ax, ay, bx, by, cx, cy, dx, dy, t, a, e = 0) { tri(ax, ay, bx, by, cx, cy, t, a, e); tri(ax, ay, cx, cy, dx, dy, t, a, e); }
+  function circulo(x, y, r, t, a, lados = 9) {
+    for (let i = 0; i < lados; i++) {
+      const a0 = i / lados * 6.2832, a1 = (i + 1) / lados * 6.2832;
+      tri(x, y, x + Math.cos(a0) * r, y + Math.sin(a0) * r, x + Math.cos(a1) * r, y + Math.sin(a1) * r, t, a);
+    }
+  }
+  // una tira que sigue una línea de puntos, con grosor variable
+  function tira(pts, anchos, t, a) {
+    for (let i = 0; i < pts.length - 1; i++) {
+      const [x0, y0] = pts[i], [x1, y1] = pts[i + 1];
+      let nx = -(y1 - y0), ny = x1 - x0;
+      const l = Math.hypot(nx, ny) || 1; nx /= l; ny /= l;
+      const w0 = anchos[i] / 2, w1 = anchos[i + 1] / 2;
+      quad(x0 - nx * w0, y0 - ny * w0, x1 - nx * w1, y1 - ny * w1, x1 + nx * w1, y1 + ny * w1, x0 + nx * w0, y0 + ny * w0, t, a);
+    }
+  }
+
+  /* ---------- palmeras ---------- */
+  function crearPalmera(semilla, o) {
+    const r = azar(semilla), hojas = [];
+    for (let i = 0; i < o.hojas; i++) {
+      const vieja = i / o.hojas;                       // las de abajo son más viejas y caen más
+      hojas.push({
+        phi: i * 2.39996 + r() * .4,                   // ángulo áureo: como en la planta de verdad
+        beta: lerp(62, -38, vieja) * RAD + (r() - .5) * .25,
+        largo: o.largo * (.78 + .3 * r()) * (vieja > .85 ? .85 : 1),
+        caida: lerp(.5, 1.5, vieja) + r() * .3,
+        fase: r() * 6.28, fase2: r() * 6.28,
+        foliolos: Math.round(o.foliolos * (.85 + .3 * r())),
+        seca: false
+      });
+    }
+    for (let i = 0; i < 2; i++) hojas.push({ phi: r() * 6.28, beta: -1.25 - r() * .15, largo: o.largo * .62, caida: .4, fase: r() * 6.28, fase2: r() * 6.28, foliolos: 16, seca: true });
+    const cocos = [];
+    for (let i = 0; i < 6; i++) cocos.push([(r() - .5) * .55, -.25 - r() * .35]);
+    return Object.assign({}, o, { hojas, cocos, semilla });
+  }
+
+  let palmeras = [], viento = 0, rafaga = 0;
+
+  function situar() {
+    const movil = E.W / E.H < .8, s = Math.min(E.W, E.H);
+    palmeras = [
+      crearPalmera(7, { copa: movil ? [.035, .11] : [.1, .1], base: movil ? [-.07, 1.04] : [.02, 1.05], k: (movil ? .105 : .1) * s, largo: 4.4, hojas: 20, foliolos: 46, comba: .1, alfa: 1 }),
+      crearPalmera(23, { copa: movil ? [.97, .53] : [.88, .3], base: movil ? [1.1, 1.06] : [.98, 1.06], k: (movil ? .066 : .07) * s, largo: 4.0, hojas: 17, foliolos: 38, comba: -.08, alfa: 1 })
+    ];
+  }
+
+  function dibujarPalmera(p, t, dx, dy) {
+    const W = E.W, H = E.H, k = p.k;
+    const cx = p.copa[0] * W + dx, cy = p.copa[1] * H + dy;
+    const bx = p.base[0] * W + dx * .6, by = p.base[1] * H + dy * .6;
+    // el tronco: curva suave, más fino arriba, con los anillos de las hojas caídas
+    const mx = (cx + bx) / 2, my = (cy + by) / 2, lt = Math.hypot(cx - bx, cy - by);
+    const ctrlX = mx + (cy - by) / lt * lt * p.comba, ctrlY = my - (cx - bx) / lt * lt * p.comba;
+    const balanceo = (Math.sin(t * .6 + p.semilla) * .6 + viento * .8) * k * .05;
+    const pts = [], anchos = [];
+    const N = 22;
+    for (let i = 0; i <= N; i++) {
+      const u = i / N, w = 1 - u;
+      const x = w * w * bx + 2 * w * u * ctrlX + u * u * (cx + balanceo);
+      const y = w * w * by + 2 * w * u * ctrlY + u * u * cy;
+      pts.push([x, y]);
+      anchos.push(k * lerp(.38, .24, u) * (1 + .05 * Math.abs(Math.sin(u * 70))) * (u < .06 ? 1.25 - u * 4 : 1));
+    }
+    tira(pts, anchos, .15, p.alfa);
+    const topX = cx + balanceo, topY = cy;
+
+    // cocos
+    for (const [ox, oy] of p.cocos) circulo(topX + ox * k, topY - oy * k, .13 * k, 0, p.alfa);
+
+    // las hojas, en 3D y proyectadas
+    for (const h of p.hojas) {
+      const ola = Math.sin(t * .9 + h.fase) * (.6 + rafaga) + Math.sin(t * 2.1 + h.fase2) * .25;
+      const phi = h.phi + ola * .035 + viento * .05;
+      const beta = h.beta + ola * .05 - viento * .04 * Math.cos(phi);
+      let dirX = Math.cos(beta) * Math.cos(phi), dirY = Math.sin(beta), dirZ = Math.cos(beta) * Math.sin(phi);
+      const pasos = 12, ds = h.largo / pasos;
+      let x = 0, y = 0, z = 0;
+      const ruta = [[topX, topY]], anchosR = [k * .07];
+      const lados = [];
+      for (let i = 1; i <= pasos; i++) {
+        const u = i / pasos;
+        // la gravedad dobla la hoja, el viento empuja hacia tierra (a la derecha)
+        dirY -= h.caida * ds * .22 * (.4 + u);
+        dirX += (viento * .06 + rafaga * .03) * ds * u;
+        const l = Math.hypot(dirX, dirY, dirZ); dirX /= l; dirY /= l; dirZ /= l;
+        x += dirX * ds; y += dirY * ds; z += dirZ * ds;
+        ruta.push([topX + x * k, topY - y * k]);
+        anchosR.push(k * lerp(.06, .015, u));
+        lados.push({ x, y, z, dirX, dirY, dirZ, u });
+      }
+      tira(ruta, anchosR, .35, p.alfa);
+      // foliolos a los dos lados, colgando
+      const nf = h.foliolos;
+      for (let j = 0; j < nf; j++) {
+        const u = .1 + .9 * (j + .5) / nf;
+        const q = lados[Math.min(lados.length - 1, Math.floor(u * pasos))];
+        let sx = -q.dirZ, sz = q.dirX;              // perpendicular horizontal al nervio
+        const ls = Math.hypot(sx, sz) || 1; sx /= ls; sz /= ls;
+        const largoF = (h.seca ? .5 : .95) * Math.pow(Math.sin(Math.PI * Math.min(1, u * 1.08)), .55) * (h.largo / 4.4);
+        for (const lado of [-1, 1]) {
+          if (((j * 7 + lado * 3 + h.foliolos) * 2654435761 >>> 0) % 100 < 6) continue; // alguno roto o caído
+          const temblor = Math.sin(t * (4 + (j % 5)) + j * 1.7 + lado + h.fase) * (.05 + rafaga * .06);
+          const cuelga = (h.seca ? 1.2 : .5 + .5 * u) + temblor;  // ángulo de caída del foliolo
+          const px0 = topX + q.x * k, py0 = topY - q.y * k;
+          // cada foliolo se arquea: sale casi recto y cae hacia la punta
+          const tramo = c => {
+            const fx = sx * lado * Math.cos(c) + q.dirX * .35, fy = -Math.sin(c) + q.dirY * .2, fz = sz * lado * Math.cos(c) + q.dirZ * .35;
+            const lf = Math.hypot(fx, fy, fz);
+            return [fx / lf * largoF * k * .5, -fy / lf * largoF * k * .5];
+          };
+          const [ax, ay] = tramo(cuelga - .22), [bx2, by2] = tramo(cuelga + .38);
+          const mx = px0 + ax, my = py0 + ay, tx = mx + bx2, ty = my + by2;
+          const ancho = .045 * k * (h.seca ? .7 : 1);
+          const ex = q.dirX * ancho, ey = -q.dirY * ancho;
+          const la = Math.hypot(ax, ay) || 1;
+          let pmx = -ay / la * ancho * .75, pmy = ax / la * ancho * .75;
+          if (pmx * ex + pmy * ey < 0) { pmx = -pmx; pmy = -pmy; }
+          const tr = h.seca ? .1 : 1;
+          quad(px0 - ex, py0 - ey, px0 + ex, py0 + ey, mx + pmx, my + pmy, mx - pmx, my - pmy, tr, p.alfa);
+          tri(mx - pmx, my - pmy, mx + pmx, my + pmy, tx, ty, tr, p.alfa);
+        }
+      }
+    }
+  }
+
+  /* ---------- el velero, lejos, con su reflejo ---------- */
+  function dibujarVelero(cam, est, t) {
+    const az = est.solAz - (cam.asp < 1 ? 7.5 : 14) + Math.sin(t * .011) * 2.5;
+    const pie = G.aPantalla(cam, G.direccion(-.05, az));
+    if (!pie) return;
+    const [x, y] = pie, h = E.H * .034, a = .95;
+    const casco = h * .5;
+    quad(x - casco * .55, y - h * .06, x + casco * .55, y - h * .06, x + casco * .42, y + h * .02, x - casco * .38, y + h * .02, 0, a);
+    tri(x, y - h * .08, x, y - h, x + casco * .48, y - h * .1, .5, a);           // mayor
+    tri(x - h * .02, y - h * .9, x - casco * .55, y - h * .08, x - h * .02, y - h * .08, .5, a); // foque
+    tira([[x, y - h * .06], [x, y - h * 1.02]], [h * .03, h * .02], 0, a);       // mástil
+    // reflejo: se rompe con las olas
+    for (let i = 0; i < 6; i++) {
+      const y0 = y + h * .03 + i * h * .12, w = casco * (.5 - i * .05) * (1 + .15 * Math.sin(t * 2 + i));
+      quad(x - w * .6, y0, x + w * .6, y0, x + w * .5, y0 + h * .07, x - w * .5, y0 + h * .07, 0, .22 * (1 - i / 6));
+    }
+    // luz de tope al anochecer
+    if (est.noche > .2) {
+      const l = .9 * suave(.2, .6, est.noche), r = Math.max(1.2, h * .04);
+      quad(x - r, y - h * 1.02 - r, x + r, y - h * 1.02 - r, x + r, y - h * 1.02 + r, x - r, y - h * 1.02 + r, 0, 1, l);
+    }
+  }
+
+  /* ---------- una bandada que cruza de vez en cuando ---------- */
+  let bandada = [], proxima = 6;
+  function dibujarPajaros(dt, t, dx, dy) {
+    proxima -= dt;
+    if (proxima <= 0 && !bandada.length && E.dia < .55 && !E.reducido) {
+      const n = 5 + Math.floor(Math.random() * 4), y0 = E.H * (.22 + Math.random() * .2), vel = E.W * (.035 + Math.random() * .015);
+      for (let i = 0; i < n; i++) {
+        const fila = Math.ceil(i / 2), lado = i % 2 ? 1 : -1;
+        bandada.push({ x: E.W * 1.08 + fila * 26, y: y0 + lado * fila * 13, vel, fase: Math.random() * 6, tam: 6 + Math.random() * 3 });
+      }
+      proxima = 35 + Math.random() * 30;
+    }
+    const s = clamp(Math.min(E.W, E.H) / 700, .7, 1.4);
+    bandada = bandada.filter(b => {
+      b.x -= b.vel * dt;
+      b.y += Math.sin(t * .7 + b.fase) * 3 * dt;
+      const aleteo = Math.sin(t * 7.5 + b.fase), w = b.tam * s;
+      const x = b.x + dx, y = b.y + dy;
+      tri(x - w, y + aleteo * w * .45 - w * .15, x - w * .1, y - w * .05, x, y + w * .1, 0, .95);
+      tri(x + w, y + aleteo * w * .45 - w * .15, x + w * .1, y - w * .05, x, y + w * .1, 0, .95);
+      return b.x > -60;
+    });
+  }
+
+  G.siluetas = {
+    iniciar() {
+      const gl = G.gl;
+      prog = G.programa('siluetas', FS, VS);
+      vao = gl.createVertexArray();
+      vbo = gl.createBuffer();
+      gl.bindVertexArray(vao);
+      gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+      const pos = gl.getAttribLocation(prog.p, 'aPos'), luz = gl.getAttribLocation(prog.p, 'aLuz');
+      gl.enableVertexAttribArray(pos);
+      gl.vertexAttribPointer(pos, 4, gl.FLOAT, false, 20, 0);
+      gl.enableVertexAttribArray(luz);
+      gl.vertexAttribPointer(luz, 1, gl.FLOAT, false, 20, 16);
+      gl.bindVertexArray(null);
+      situar();
+    },
+    situar,
+    dibujar(cam, est, dt) {
+      const gl = G.gl, t = E.t;
+      // viento: una brisa constante con rachas lentas
+      viento = .55 + .35 * Math.sin(t * .13) + .15 * Math.sin(t * .41);
+      rafaga = Math.max(0, Math.sin(t * .23 + 1.3)) * .5;
+      const fx = (E.W / 2) / cam.tanX, fy = (E.H / 2) / cam.tanY;
+      const dx = -cam.yaw * fx, dy = (cam.pitch - Math.atan(.4 * cam.tanY)) * fy;
+      n = 0;
+      for (const p of palmeras) dibujarPalmera(p, t, dx, dy);
+      dibujarVelero(cam, est, t);
+      dibujarPajaros(dt, t, dx, dy);
+      const sp = est.solPx || [-1e4, -1e4];
+      const sol = suave(-2, 3, est.elev);
+      G.usar(prog, {
+        uTam: [E.W, E.H], uSolPx: sp, uRadioSol: Math.min(E.W, E.H) * .3,
+        uBase: [lerp(.075, .03, est.noche), lerp(.05, .03, est.noche), lerp(.07, .055, est.noche)],
+        uBrillo: [.55 * sol, .3 * sol, .12 * sol]
+      });
+      gl.bindVertexArray(vao);
+      gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+      gl.bufferData(gl.ARRAY_BUFFER, datos.subarray(0, n), gl.DYNAMIC_DRAW);
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+      gl.drawArrays(gl.TRIANGLES, 0, n / 5);
+      gl.disable(gl.BLEND);
+      gl.bindVertexArray(null);
+    }
+  };
+})();
+(function () {
+  'use strict';
+  /* =====================================================================
+     FUEGOS EN HDR: cada chispa es una estela con perfil gaussiano que
+     suma luz de verdad (y por eso brilla con el bloom). Su reflejo cae
+     sobre el agua, estirado y roto por las olas, y se apaga en la arena.
+     ===================================================================== */
+  const G = E.g;
+  if (!G) return;
+
+  const VS = `#version 300 es
+in vec4 aA;          // x, y (px) · estela dx, dy (px)
+in vec4 aB;          // color lineal × intensidad · tamaño (px)
+uniform vec2 uTam;
+uniform float uEspejo, uHz, uOrilla, uFy, uMin, uTiempo, uHumo;
+out float vAlfa;
+out float vY;
+out vec2 vQ;
+out vec3 vColor;
+out float vLargo;
+void main() {
+  vec2 c = vec2(float(gl_VertexID & 1), float(gl_VertexID >> 1)) * 2.0 - 1.0;
+  vec2 p = aA.xy, d = aA.zw;
+  vAlfa = 1.0;
+  if (uHumo > 0.5) { vAlfa = aA.z; d = vec2(0.0); }
+  float tam = max(aB.w, uMin);
+  vec3 col = aB.rgb;
+  if (uEspejo > 0.5) {
+    float e = max((uHz - p.y) / uFy, 0.0);                 // elevación sobre el horizonte (rad)
+    float F = 0.02 + 0.98 * pow(1.0 - sin(e), 5.0);         // Fresnel del agua
+    p.y = 2.0 * uHz - p.y;
+    d.y = -d.y * 2.5 - tam * 6.0;                            // las olas lo estiran en vertical
+    p.x += sin(p.y * 0.21 + uTiempo * 2.3) * tam * 1.5;
+    float shim = 0.55 + 0.45 * sin(p.y * 0.6 - uTiempo * 4.0 + p.x * 0.07);
+    col *= F * 0.75 * shim;
+  }
+  float largo = length(d);
+  vec2 eje = largo > 1e-3 ? d / largo : vec2(0.0, 1.0);
+  vec2 nrm = vec2(-eje.y, eje.x);
+  vec2 centro = p - d * 0.5;
+  vec2 q = centro + eje * c.y * (largo * 0.5 + tam * 1.5) + nrm * c.x * tam * 1.5;
+  gl_Position = vec4(q.x / uTam.x * 2.0 - 1.0, 1.0 - q.y / uTam.y * 2.0, 0.0, 1.0);
+  vY = q.y;
+  vQ = vec2(c.x * 1.5, c.y * (largo * 0.5 / tam + 1.5));
+  vLargo = largo * 0.5 / tam;
+  vColor = col;
+}`;
+  const FS = `#version 300 es
+precision highp float;
+in vec2 vQ;
+in vec3 vColor;
+in float vLargo;
+in float vAlfa;
+in float vY;
+uniform float uHumo, uEspejo, uHz, uOrilla;
+out vec4 color;
+void main() {
+  // distancia a un segmento: una cápsula con borde gaussiano
+  float y = max(abs(vQ.y) - vLargo, 0.0);
+  float r2 = vQ.x * vQ.x + y * y;
+  if (uHumo > 0.5) {
+    float a = exp(-r2 * 1.6) * vAlfa;
+    color = vec4(vColor * a, a);
+  } else {
+    float nucleo = exp(-r2 * 2.2);
+    float cola = vQ.y > 0.0 ? 1.0 : mix(1.0, 0.3, clamp(-vQ.y / max(vLargo, 1e-3), 0.0, 1.0)); // la estela se apaga hacia atrás
+    float orilla = uEspejo > 0.5 ? 1.0 - smoothstep(uOrilla - (uOrilla - uHz) * 0.4, uOrilla, vY) : 1.0; // el reflejo acaba en la orilla
+    color = vec4(vColor * nucleo * cola * orilla, 0.0);
+  }
+}`;
+
+  let prog, vao, vbo, datos = new Float32Array(8 * 4096), n = 0;
+  const ORO = [255, 194, 116];
+
+  function meter(x, y, dx, dy, r, g, b, tam) {
+    if (n + 8 > datos.length) { const nuevo = new Float32Array(datos.length * 2); nuevo.set(datos); datos = nuevo; }
+    datos[n++] = x; datos[n++] = y; datos[n++] = dx; datos[n++] = dy;
+    datos[n++] = r; datos[n++] = g; datos[n++] = b; datos[n++] = tam;
+  }
+  const lin = v => Math.pow(v / 255, 2.2);
+
+  function pasada(u, count) {
+    const gl = G.gl;
+    G.usar(prog, u);
+    gl.bindVertexArray(vao);
+    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, count);
+  }
+
+  G.particulas = {
+    iniciar() {
+      const gl = G.gl;
+      prog = G.programa('fuegos', FS, VS);
+      vao = gl.createVertexArray();
+      vbo = gl.createBuffer();
+      gl.bindVertexArray(vao);
+      gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+      const a = gl.getAttribLocation(prog.p, 'aA'), b = gl.getAttribLocation(prog.p, 'aB');
+      gl.enableVertexAttribArray(a);
+      gl.vertexAttribPointer(a, 4, gl.FLOAT, false, 32, 0);
+      gl.vertexAttribDivisor(a, 1);
+      gl.enableVertexAttribArray(b);
+      gl.vertexAttribPointer(b, 4, gl.FLOAT, false, 32, 16);
+      gl.vertexAttribDivisor(b, 1);
+      gl.bindVertexArray(null);
+    },
+    dibujar(cam, est, destino) {
+      if (!window.Fuegos || E.reducido) return;
+      const d = Fuegos.datos();
+      if (!d.chispas.length && !d.cohetes.length && !d.humos.length) return;
+      const gl = G.gl, k = E.H / 900, viento = 7 * k;
+      // brillo en unidades de la escena: de día casi no se ven, de noche deslumbran
+      const K = 2.4 / Math.pow(est.expo, .85);
+
+      // 1 · humo (tapa un poco y se ilumina con los destellos)
+      n = 0;
+      const fl = Math.min(1, d.flash);
+      const hc = [.42, .36, .5].map(c => c * (.06 + .6 * fl) / est.expo);
+      for (const h of d.humos) meter(h.x, h.y, h.vida * (.18 + .3 * fl), 0, hc[0], hc[1], hc[2], h.r * 1.3);
+      const nHumo = n / 8;
+      // 2 · chispas y cohetes
+      for (const c of d.cohetes) meter(c.x, c.y, c.vx * .03, c.vy * .03, lin(ORO[0]) * K * 3 * c.brillo, lin(ORO[1]) * K * 3 * c.brillo, lin(ORO[2]) * K * 3 * c.brillo, 2.2 * k);
+      for (const p of d.chispas) {
+        const f = K * p.a * 1.6;
+        meter(p.x, p.y, p.vx * p.cola + viento * p.cola, p.vy * p.cola, lin(p.col[0]) * f, lin(p.col[1]) * f, lin(p.col[2]) * f, p.tam * k * .9);
+      }
+      const total = n / 8;
+
+      G.dibujarEn(destino);
+      gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+      gl.bufferData(gl.ARRAY_BUFFER, datos.subarray(0, n), gl.DYNAMIC_DRAW);
+      gl.enable(gl.BLEND);
+      const orilla = G.aPantalla(cam, G.v3.norm([0, -1.2, -est.ola[1]]));
+      const base = {
+        uTam: [E.W, E.H], uHz: E.horizonte, uOrilla: orilla ? orilla[1] : E.H, uFy: (E.H / 2) / cam.tanY,
+        uMin: 1.3 * E.W / destino.w, uTiempo: E.t
+      };
+      if (nHumo) {
+        gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+        // el humo usa las primeras instancias: se dibujan aparte
+        pasada(Object.assign({ uEspejo: 0, uHumo: 1 }, base), nHumo);
+      }
+      if (total > nHumo) {
+        gl.blendFunc(gl.ONE, gl.ONE);
+        // las chispas empiezan después del humo en el mismo búfer
+        gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+        gl.bindVertexArray(vao);
+        const off = nHumo * 32;
+        const a = gl.getAttribLocation(prog.p, 'aA'), b = gl.getAttribLocation(prog.p, 'aB');
+        gl.vertexAttribPointer(a, 4, gl.FLOAT, false, 32, off);
+        gl.vertexAttribPointer(b, 4, gl.FLOAT, false, 32, off + 16);
+        pasada(Object.assign({ uEspejo: 0, uHumo: 0 }, base), total - nHumo);
+        pasada(Object.assign({ uEspejo: 1, uHumo: 0 }, base), total - nHumo);  // su reflejo en el mar
+        gl.vertexAttribPointer(a, 4, gl.FLOAT, false, 32, 0);
+        gl.vertexAttribPointer(b, 4, gl.FLOAT, false, 32, 16);
+      }
+      gl.disable(gl.BLEND);
+      gl.bindVertexArray(null);
+    }
+  };
+})();
+  </script>
+
+  <!-- 8 · El fotograma 3D -->
+  <script>
+(function () {
+  'use strict';
+  /* =====================================================================
+     EL FOTOGRAMA 3D: en cada vuelta se rehace el cielo, se pinta la
+     escena en HDR, se suman los fuegos, se recortan las siluetas y se
+     revela como una película.
+     ===================================================================== */
+  const G = E.g;
+  if (!G) return;
+  const RAD = G.RAD;
+  const P = {}, T = {};
+  const SOL_I = 20;            // escala de la luz del sol (evita números diminutos en media precisión)
+  let ultimoT = performance.now(), perdido = false, relojMarea = 0;
+
+  const dprBase = () => Math.min(window.devicePixelRatio || 1, 1.5);
+
+  function tamanos() {
+    const c = G.lienzo, d = dprBase();
+    const w = Math.max(1, Math.round(E.W * d)), h = Math.max(1, Math.round(E.H * d));
+    if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+    const s = G.calidad.escala;
+    G.redimensionar(T.hdr, w * s, h * s);
+    let bw = T.hdr.w, bh = T.hdr.h;
+    for (const t of T.brillo) { bw = Math.max(1, bw >> 1); bh = Math.max(1, bh >> 1); G.redimensionar(t, bw, bh); }
+    G.redimensionarMSAA(T.sil, w, h);
+  }
+
+  /* Exposición: como un fotógrafo que va abriendo el diafragma según cae la luz,
+     pero sin llegar a compensarlo del todo (la noche tiene que parecer noche). */
+  const EXPO = [[5, .112], [3, .157], [1, .28], [0, .43], [-1, .78], [-2, 1.33], [-3, 1.54], [-4, 1.45], [-6, 1.35], [-8, 1.6], [-10, 3.2], [-12, 9], [-14, 36]];
+  function exposicion(e) {
+    if (e >= EXPO[0][0]) return EXPO[0][1];
+    for (let i = 0; i < EXPO.length - 1; i++) {
+      const [a, va] = EXPO[i], [b, vb] = EXPO[i + 1];
+      if (e >= b) return Math.exp(lerp(Math.log(va), Math.log(vb), (a - e) / (a - b)));
+    }
+    return EXPO[EXPO.length - 1][1];
+  }
+
+  // color aproximado del sol tras cruzar el aire (masa de aire de Kasten-Young), para el destello de la lente
+  function colorSol(e) {
+    const h = Math.max(e, 0);
+    const m = 1 / (Math.sin(h * RAD) + .50572 * Math.pow(h + 6.07995, -1.6364));
+    return [Math.exp(-.09 * m), Math.exp(-.17 * m), Math.exp(-.36 * m)];
+  }
+
+  const lineal = c => [Math.pow(c[0] / 255, 2.2), Math.pow(c[1] / 255, 2.2), Math.pow(c[2] / 255, 2.2)];
+
+  // los fuegos son luces: las seis más fuertes iluminan el aire, el agua y las palmeras
+  const LUCES = new Float32Array(24), LUCES_COL = new Float32Array(18);
+  function lucesFuegos(cam) {
+    LUCES.fill(0); LUCES_COL.fill(0);
+    const total = [0, 0, 0];
+    if (!window.Fuegos) return total;
+    const d = Fuegos.datos(), lista = [];
+    for (const x of d.explosiones) lista.push({ x: x.x, y: x.y, c: x.color, i: x.energia * x.energia });
+    for (const f of d.destellos) lista.push({ x: f.x, y: f.y, c: f.color, i: f.vida * f.vida * 5 });
+    lista.sort((a, b) => b.i - a.i);
+    lista.slice(0, 6).forEach((l, n) => {
+      const dir = G.desdePantalla(cam, l.x, l.y), c = lineal(l.c);
+      LUCES.set([dir[0], dir[1], dir[2], l.i], n * 4);
+      LUCES_COL.set(c, n * 3);
+    });
+    for (const l of lista) { const c = lineal(l.c); total[0] += c[0] * l.i; total[1] += c[1] * l.i; total[2] += c[2] * l.i; }
+    return total;
+  }
+
+  /* La orilla: cada ~9,5 s una ola rompe, sube por la arena y se retira.
+     El sonido del mar respira con ella. */
+  function olas(dt) {
+    const t = E.t;
+    const fase = t / 9.5 + .06 * Math.sin(t * .041);
+    const f = fase - Math.floor(fase);
+    relojMarea -= dt;
+    if (relojMarea <= 0 && window.Fuegos) {
+      relojMarea = .1;
+      Fuegos.Sonido.marea(suave(.24, .36, f) * (1 - suave(.42, .98, f)));
+    }
+    return [f, 10, 2.4, 0];
+  }
+
+  function estado(cam, dt) {
+    const elev = G.elevacionSol(E.dia);
+    const solAz = cam.asp < 1 ? 3 : 5;
+    const medioX = Math.atan(cam.tanX) / RAD;
+    const kAsp = clamp((cam.asp - .45) / 1.15);
+    const expo = G.expoFija || exposicion(elev);
+    const flash = lucesFuegos(cam);
+    const sol = G.direccion(elev, solAz);
+    return {
+      elev, solAz, sol, expo, flash,
+      luna: (() => { const off = Math.min(28, medioX * .82); return G.direccion(elev + Math.sqrt(1600 - off * off), solAz - off); })(),
+      lucero: G.direccion(elev + 15, solAz + Math.min(9, medioX * .4)),
+      noche: suave(-1.5, -10, elev),
+      ciudad: [lerp(5.5, 13, kAsp), lerp(15.5, 33, kAsp), suave(.3, .85, E.dia), 0],
+      ola: olas(dt),
+      solPx: G.aPantalla(cam, sol)
+    };
+  }
+
+  let fallos = 0;
+  function fotograma(ahora) {
+    if (perdido) return;
+    requestAnimationFrame(fotograma);
+    try { pintar(ahora); fallos = 0; }
+    catch (e) {
+      console.error('Fallo en el fotograma 3D:', e);
+      if (++fallos > 3) { perdido = true; console.warn('Paso al lienzo 2D'); E.iniciar2D(); }
+    }
+  }
+
+  function pintar(ahora) {
+    const dt = Math.min(.05, Math.max(0, (ahora - ultimoT) / 1000));
+    ultimoT = ahora;
+    if (!E.reducido) E.t += dt;
+    const objetivo = Math.max(E.diaObjetivo, E.minimoNoche);
+    E.dia += (objetivo - E.dia) * (1 - Math.exp(-dt * (E.reducido ? 30 : 1.6)));
+    const kr = 1 - Math.exp(-dt * 2.2);
+    E.raton.sx += (E.raton.x - E.raton.sx) * kr;
+    E.raton.sy += (E.raton.y - E.raton.sy) * kr;
+    if (G.vigilarRendimiento(dt)) tamanos();
+
+    const gl = G.gl, cam = G.camara(E.t);
+    const hz = G.aPantalla(cam, [0, -.0007, -1]);
+    if (hz) E.horizonte = hz[1];
+    if (window.Fuegos) Fuegos.paso(dt);
+    const est = estado(cam, dt);
+    E.g.estado = est; E.g.cam = cam;
+
+    // 1 · el cielo precalculado para la altura del sol de ahora
+    G.dibujarEn(T.lut);
+    G.usar(P.lut, { uTrans: T.trans, uSol: est.sol, uSolI: SOL_I, uTam: [T.lut.w, T.lut.h] });
+    G.pantalla();
+
+    // 2 · la escena, en alto rango dinámico
+    G.dibujarEn(T.hdr);
+    G.usar(P.escena, {
+      uTrans: T.trans, uCielo: T.lut, uRuido: G.texRuido, uAgua: G.texAgua,
+      uTamLUT: [T.lut.w, T.lut.h], uCamF: cam.f, uCamR: cam.r, uCamU: cam.u, uTan: [cam.tanX, cam.tanY],
+      uPix: 2 * cam.tanY / T.hdr.h, uSol: est.sol, uSolAz: est.solAz * RAD, uSolI: SOL_I,
+      uLuna: est.luna, uLucero: est.lucero, uTiempo: E.t, uNoche: est.noche, uCobertura: .6,
+      uViento: [E.t * .004, E.t * .0013], uCiudad: est.ciudad, uLuces: LUCES, uLucesCol: LUCES_COL, uOla: est.ola
+    });
+    G.pantalla();
+
+    // 3 · los fuegos suman su luz
+    if (G.particulas) G.particulas.dibujar(cam, est, T.hdr);
+
+    // 4 · siluetas en primer plano, con bordes limpios
+    G.dibujarEn(T.sil);
+    gl.clearColor(0, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    if (G.siluetas) G.siluetas.dibujar(cam, est, dt);
+    G.resolver(T.sil);
+
+    // 5 · el brillo que se escapa de las luces fuertes (bloom)
+    let fuente = T.hdr;
+    T.brillo.forEach((t, i) => {
+      G.dibujarEn(t);
+      G.usar(P.bajar, { uTex: fuente, uSil: T.sil.resuelto, uTexel: [1 / fuente.w, 1 / fuente.h], uPrimero: i === 0 ? 1 : 0, uUmbral: 0, uExpo: est.expo });
+      G.pantalla();
+      fuente = t;
+    });
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE);
+    for (let i = T.brillo.length - 1; i > 0; i--) {
+      const de = T.brillo[i];
+      G.dibujarEn(T.brillo[i - 1]);
+      G.usar(P.subir, { uTex: de, uTexel: [1 / de.w, 1 / de.h] });
+      G.pantalla();
+    }
+    gl.disable(gl.BLEND);
+
+    // 6 · revelado final
+    const sp = est.solPx || [-9999, -9999];
+    const cs = colorSol(est.elev), kFlare = SOL_I * est.expo * .9;
+    const fl = est.flash, luzSil = 1 - .55 * est.noche;
+    G.dibujarEn(null);
+    G.usar(P.final, {
+      uEscena: T.hdr, uBrillo: T.brillo[0], uSiluetas: T.sil.resuelto, uRuido: G.texRuido, uAdapt: T.brillo[T.brillo.length - 1], uClave: .22, uLocal: .38,
+      uExpo: est.expo, uTiempo: E.t, uAspecto: cam.asp, uSolVis: suave(-.9, .5, est.elev) * (est.solPx ? 1 : 0),
+      uFuerzaBrillo: .035, uHorizonteUV: 1 - E.horizonte / E.H, uGND: lerp(1.8, 1.5, est.noche), uSolPantalla: [sp[0] / E.W, 1 - sp[1] / E.H], uRes: [G.lienzo.width, G.lienzo.height],
+      uSolColor: [cs[0] * kFlare, cs[1] * kFlare, cs[2] * kFlare],
+      uLuzSiluetas: [luzSil + fl[0] * .5, luzSil + fl[1] * .5, luzSil + fl[2] * .5]
+    });
+    G.pantalla();
+  }
+
+  E.iniciar3D = function () {
+    if (/[?&]2d\b/.test(location.search)) return false;
+    if (!G.iniciarContexto()) return false;
+    try {
+      G.crearTexturas();
+      P.trans = G.programa('transmitancia', G.GLSL.transmitancia);
+      P.lut = G.programa('cielo precalculado', G.GLSL.cieloLUT);
+      P.escena = G.programa('escena', G.GLSL.escena);
+      P.bajar = G.programa('brillo ↓', G.GLSL.bajar);
+      P.subir = G.programa('brillo ↑', G.GLSL.subir);
+      P.final = G.programa('revelado', G.GLSL.final);
+      T.trans = G.objetivo(256, 64);
+      T.lut = G.objetivo(200, 120);
+      T.hdr = G.objetivo(4, 4);
+      T.brillo = [0, 1, 2, 3, 4, 5].map(() => G.objetivo(2, 2));
+      T.sil = G.objetivoMSAA(4, 4);
+      if (G.siluetas) G.siluetas.iniciar();
+      if (G.particulas) G.particulas.iniciar();
+      // lo que deja pasar el aire no cambia: se calcula una sola vez
+      G.dibujarEn(T.trans);
+      G.usar(P.trans, {});
+      G.pantalla();
+    } catch (e) {
+      console.error('El motor 3D no arranca, uso el de respaldo:', e);
+      return false;
+    }
+    E.modo3d = true;
+    document.documentElement.classList.add('modo3d');
+    lienzo.width = lienzo.height = 1; // el lienzo 2D no hace falta
+    E.alMedir = () => { tamanos(); if (G.siluetas) G.siluetas.situar(); };
+    medir();
+    G.lienzo.addEventListener('webglcontextlost', ev => {
+      ev.preventDefault();
+      if (perdido) return;
+      perdido = true;
+      console.warn('Se perdió el contexto WebGL: sigo con el lienzo 2D');
+      E.iniciar2D();
+    });
+    G.T = T; G.P = P; G.exposicion = exposicion;
+    ultimoT = performance.now();
+    requestAnimationFrame(fotograma);
+    return true;
+  };
+})();
+  </script>
+
+  <!-- 9 · Arranque: 3D si se puede, 2D si no -->
+  <script>
+    try { if (!(Escena.iniciar3D && Escena.iniciar3D())) Escena.iniciar2D(); }
+    catch (e) { console.error('Sin WebGL2, uso el lienzo 2D:', e); Escena.iniciar2D(); }
   </script>
 
   <!-- 4 · La historia: frases, cuenta atrás, cifras, carta -->
